@@ -1,9 +1,16 @@
 from pathlib import Path
 from typing import Callable
 
-import tensorflow as tf
-import tensorflow_hub as hub
-from scipy.io import wavfile
+import numpy as np
+
+try:
+    import tensorflow as tf
+    import tensorflow_hub as hub
+except ImportError as import_error:  # pragma: no cover - depends on install
+    raise ImportError(
+        "YamnetRecorder needs TensorFlow, which is an optional extra. "
+        "Install it with: pip install bark_monitor[tf]"
+    ) from import_error
 
 from bark_monitor.base_sync import BaseSync
 from bark_monitor.recorders.wave_recorder import WaveRecorder
@@ -49,10 +56,8 @@ class YamnetRecorder(WaveRecorder):
             send_text_callback=send_text_callback,
         )
 
-    def _detect(self, wave_file: Path) -> str:
-        sample_rate, wav_data = wavfile.read(wave_file, "rb")  # type: ignore
-        sample_rate, wav_data = WaveRecorder.ensure_sample_rate(sample_rate, wav_data)
-        waveform = wav_data / tf.int16.max
-        scores, _, _ = self._model(waveform)
+    def _detect_waveform(self, waveform: np.ndarray) -> str:
+        data = waveform / tf.int16.max
+        scores, _, _ = self._model(data)
         scores_np = scores.numpy()
         return self._class_names[scores_np.mean(axis=0).argmax()]

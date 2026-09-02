@@ -1,6 +1,5 @@
 import csv
 import logging
-import tempfile
 from abc import abstractmethod
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -92,6 +91,18 @@ class WaveRecorder(BaseRecorder):
 
     @abstractmethod
     def _detect(self, wave_file: Path) -> str:
+        """Detect the label of a wav file on disk.
+
+        Compatibility shim for callers that have a file (tests, the
+        lite recorder). The recorder loop uses `_detect_waveform`
+        instead, which skips the disk round-trip.
+        """
+        sample_rate, wav_data = wavfile.read(wave_file, "rb")  # type: ignore
+        sample_rate, wav_data = WaveRecorder.ensure_sample_rate(sample_rate, wav_data)
+        return self._detect_waveform(wav_data)
+
+    def _detect_waveform(self, waveform: np.ndarray) -> str:
+        """Detect the label of an in-memory waveform (int16 samples)."""
         raise NotImplementedError()
 
     def _record_loop(self) -> None:
@@ -117,12 +128,77 @@ class WaveRecorder(BaseRecorder):
                 and duration < self._sampling_time_bark_seconds
             ):
                 continue
+            waveform = self._frames_to_waveform(self._nn_frames)
+            self._analyse_waveform(waveform)
 
-            with tempfile.TemporaryDirectory() as tmpdirname:
-                nn_recording = self._save_recording_to(
-                    self._nn_frames, Path(tmpdirname, "rec.wav")
+            self._nn_frames = []
+
+    def _frames_to_waveform(self, frames: list[bytes]) -> np.ndarray:
+        """Concatenate raw PCM chunks into one int16 waveform array."""
+        raw = b"".join(frames)
+        return np.frombuffer(raw, dtype=np.int16)
+
+    def _analyse_waveform(self, waveform: np.ndarray) -> None:
+        label = self._detect_waveform(waveform)
+        self._bark_logger.info("detected " + label)
+
+        payload = dict.fromkeys(self._animal_labels, 0)
+
+        if label in self._animal_labels:
+            payload[label] = 1
+            # notify
+            if self.send_text_callback is not None:
+                self.send_text_callback("detected: " + label)
+
+            # save all frame to make one large recording
+            self._frames += self._nn_frames
+
+            # increase time barked in state
+            recording = Recording.read(
+                output_folder=self.output_folder, sync_service=self._sync
+            )
+            duration = timedelta(
+                seconds=(len(self._nn_frames) * self._chunk) / self._fs
+            )
+            recording.add_time_barked(duration)
+
+            if self._temp_activity is None:
+                self._temp_activity = Activity(
+                    label=label,
+                    date=datetime.now(),
+                    duration=duration,
+                    audio_path=Path(""),
                 )
-                self._analyse_recording(nn_recording)
+            else:
+                self._temp_activity.duration += duration
+
+        elif len(self._frames) > 0:
+            recording = Recording.read(self.output_folder, sync_service=self._sync)
+            label = ""
+            time = None
+            for activity in recording.activity_tracker:
+                if time is None or time < activity.date:
+                    time = activity.date
+                    label = activity.label
+            audio_path = self._save_recording(self._frames, label)
+
+            # Update activity and save to the recodings
+            assert self._temp_activity is not None
+            self._temp_activity.audio_path = audio_path
+
+            recording.add_activity(self._temp_activity)
+
+            self._frames = []
+
+        try:
+            if self._http_url is not None:
+                requests.post(self._http_url, json=payload)
+        except Exception as e:
+            self._bark_logger = logging.getLogger("bark_monitor")
+            assert self._http_url is not None
+            self._bark_logger.error(
+                "Error " + str(e) + "sending data to http address: " + self._http_url
+            )
 
             # remove temporary recording
             self._nn_frames = []

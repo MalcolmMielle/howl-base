@@ -64,7 +64,7 @@ parts:
     source: .
     override-build: |
       uv venv --relocatable --allow-existing $CRAFT_PART_INSTALL # add the installed file at the correct plave
-      uv sync --no-dev --no-editable
+      uv sync --no-dev --no-editable --extra tf # the snap records barks: it needs the tf extra
       craftctl default # call the default python plugin build part (not going to do much but still necessary for some python3 path)
     stage-packages:
       - libportaudio2  # necessary at runtime, pip is not managing non python deps

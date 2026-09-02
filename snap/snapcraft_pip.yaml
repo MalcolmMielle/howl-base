@@ -57,8 +57,7 @@ parts:
     source: .
     override-build: |
       python3 -m venv "$CRAFT_PART_INSTALL" # Create a venv in the INSTALL part for staging
-      pip install . # install the pyproject.toml
-      craftctl default # call the default python plugin build part (not going to do much but still necessary for some python3 path)
+      pip install '.[tf]' # install the pyproject.toml with the tf extra (the snap records barks)
 
 
 apps:

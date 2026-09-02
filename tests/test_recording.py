@@ -1,136 +1,151 @@
-import unittest
-from datetime import datetime, timedelta
-from pathlib import Path
-from unittest import mock
-
 import jsonpickle
-
-from bark_monitor.google_sync import GoogleSync
+import unittest
+from collections import deque
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from bark_monitor.fake_sync import FakeSync
 from bark_monitor.recorders.recording import Activity, Recording
+
+# Legacy recording.json state: deque tracker stored newest first
+# (2023-01-02 before 2023-01-01), with `_last_label` on the newest.
+LEGACY_STATE = jsonpickle.encode(
+    {
+        "_time_barked": {},
+        "_start_end": [],
+        "_activity_tracker": deque(
+            [
+                Activity(
+                    label="test activity",
+                    date=datetime(2023, 1, 2, tzinfo=timezone.utc),
+                    duration=timedelta(seconds=0),
+                    audio_path=Path(""),
+                ),
+                Activity(
+                    label="test activity",
+                    date=datetime(2023, 1, 1, tzinfo=timezone.utc),
+                    duration=timedelta(seconds=0),
+                    audio_path=Path(""),
+                ),
+            ]
+        ),
+    },
+    keys=True,
+)
 
 
 class TestRecording(unittest.TestCase):
-    def test_goal(self) -> None:
-        sync_service = GoogleSync(credential_file=Path(""))
-        recording = Recording.read(Path("tests/data"), sync_service=sync_service)
-        self.assertEqual(recording._time_barked["today"], timedelta(2))
-        self.assertEqual(len(recording.start_end), 1)
-        self.assertEqual(
-            recording.start_end[0],
-            (
-                datetime(
-                    year=2023,
-                    month=6,
-                    day=25,
-                    hour=18,
-                    minute=54,
-                    second=35,
-                    microsecond=878303,
-                ),
-                datetime(
-                    year=2023,
-                    month=6,
-                    day=25,
-                    hour=18,
-                    minute=54,
-                    second=40,
-                    microsecond=678926,
-                ),
-            ),
-        )
+    def setUp(self) -> None:
+        # tests/data contains the legacy recording.json used by the
+        # migration tests.
+        self.sync = FakeSync()
 
-    def test_activity(self) -> None:
-        sync_service = GoogleSync(credential_file=Path(""))
-        recording = Recording.read(Path("tests/data"), sync_service=sync_service)
-        recording.output_folder = Path("tests/data")
-        recording.clear_activity()
-        self.assertEqual(len(recording.activity_tracker), 0)
+    def test_migrates_legacy_days(self) -> None:
+        recording = Recording.read(Path("tests/data"), sync_service=self.sync)
+        days = recording.all_time_barked
+        # The legacy state has {"today": 2 days}. The legacy day key
+        # "today" is not a calendar date, but the barking time must
+        # still be carried over into the day aggregates.
+        total = sum(t.total_seconds() for t in days.values())
+        self.assertEqual(total, timedelta(2).total_seconds())
 
-        recording = Recording.read(Path("tests/data"), sync_service=sync_service)
-        self.assertEqual(len(recording.activity_tracker), 0)
-        time = datetime(year=2023, month=1, day=1)
-        recording.add_activity(
-            Activity(
-                date=time,
-                label="test activity",
-                duration=timedelta(0),
+    def test_migrates_legacy_start_end(self) -> None:
+        recording = Recording.read(Path("tests/data"), sync_service=self.sync)
+        start_end = recording.start_end
+        self.assertEqual(len(start_end), 1)
+        self.assertEqual(start_end[0][0].year, 2023)
+        self.assertEqual(start_end[0][0].month, 6)
+        self.assertEqual(start_end[0][0].day, 25)
+
+    def test_migrates_legacy_activities_order(self) -> None:
+        # The legacy deque stored activities newest first (appendleft)
+        # and `_last_label` pointed at the newest. After migration the
+        # tracker must still report the newest as `last_label`.
+        recording = Recording.read(Path("tests/data"), sync_service=self.sync)
+        self.assertEqual(len(recording.activity_tracker), 2)
+        newest = max(recording.activity_tracker, key=lambda a: a.date)
+        self.assertEqual(recording.last_label.date, newest.date)
+
+    def test_migration_is_idempotent(self) -> None:
+        with TemporaryDirectory() as tmp:
+            Recording.read(Path(tmp), sync_service=self.sync)
+            with open(Path(tmp) / "recording.json", "w") as file:
+                file.write(LEGACY_STATE)
+            first = Recording.read(Path(tmp), sync_service=self.sync)
+            second = Recording.read(Path(tmp), sync_service=self.sync)
+            # The legacy file stays next to the database, so reads must
+            # not re-migrate the same events every time.
+            self.assertEqual(len(first.activity_tracker), 2)
+            self.assertEqual(len(second.activity_tracker), 2)
+
+    def test_last_label_is_the_latest_activity(self) -> None:
+        with TemporaryDirectory() as tmp:
+            recording = Recording.read(Path(tmp), sync_service=self.sync)
+            oldest = Activity(
+                label="oldest",
+                date=datetime(2024, 1, 1, tzinfo=timezone.utc),
+                duration=timedelta(seconds=1),
                 audio_path=Path(""),
             )
-        )
-        self.assertEqual(recording.activity_tracker[0].date, time)
-
-        recording = Recording.read(Path("tests/data"), sync_service=sync_service)
-        self.assertEqual(recording.activity_tracker[0].date, time)
-
-        time_second = datetime(year=2023, month=1, day=2)
-        recording.add_activity(
-            Activity(
-                date=time_second,
-                label="test activity",
-                duration=timedelta(0),
+            newest = Activity(
+                label="newest",
+                date=datetime(2024, 1, 2, tzinfo=timezone.utc),
+                duration=timedelta(seconds=1),
                 audio_path=Path(""),
             )
-        )
-        self.assertEqual(len(recording.activity_tracker), 2)
-        self.assertEqual(recording.activity_tracker[0].date, time_second)
+            recording.add_activity(oldest)
+            recording.add_activity(newest)
 
-        recording = Recording.read(Path("tests/data"), sync_service=sync_service)
-        self.assertEqual(len(recording.activity_tracker), 2)
-        self.assertEqual(recording.activity_tracker[0].date, time_second)
-        self.assertEqual(recording.activity_tracker[1].date, time)
+            recording = Recording.read(Path(tmp), sync_service=self.sync)
+            self.assertEqual(recording.last_label.label, "newest")
 
-    @mock.patch.object(Recording, "save", return_value="None")
-    def test_merge(self, _: Recording) -> None:
-        with open("tests/data/recording.json", "r") as file:
-            lines = file.read()
-        state: "Recording" = jsonpickle.decode(lines, keys=True)
-        state2: "Recording" = jsonpickle.decode(lines, keys=True)
+    def test_add_activity_and_time_barked_are_separate(self) -> None:
+        with TemporaryDirectory() as tmp:
+            recording = Recording.read(Path(tmp), sync_service=self.sync)
+            before_days = sum(
+                t.total_seconds() for t in recording.all_time_barked.values()
+            )
 
-        state.merge(state2)
-        self.assertEqual(len(state.start_end), 1)
+            recording.add_time_barked(timedelta(seconds=10))
+            recording.add_activity(
+                Activity(
+                    label="Bark",
+                    date=datetime.now(tz=timezone.utc),
+                    duration=timedelta(seconds=10),
+                    audio_path=Path(""),
+                )
+            )
 
-        state2.start = datetime.now()
-        state2.end(datetime.now())
+            recording = Recording.read(Path(tmp), sync_service=self.sync)
+            after_days = sum(
+                t.total_seconds() for t in recording.all_time_barked.values()
+            )
+            # Only the add_time_barked call grows the day total: the
+            # activity must not double it.
+            self.assertEqual(after_days - before_days, 10)
+            self.assertEqual(len(recording.activity_tracker), 1)
 
-        state.merge(state2)
-        self.assertEqual(len(state.start_end), 2)
+    def test_merge_is_idempotent(self) -> None:
+        with TemporaryDirectory() as tmp:
+            recording = Recording.read(Path(tmp), sync_service=self.sync)
+            remote = Recording.read(Path(tmp), sync_service=self.sync)
 
-    @mock.patch.object(Recording, "save", return_value="None")
-    def test_merge_is_idempotent(self, _: Recording) -> None:
-        """Merging a state twice must not change the result.
+            recording.merge(remote)
+            days_first = dict(recording.all_time_barked)
+            activities_first = len(recording.activity_tracker)
 
-        `read` merges the synced remote state on every call: a merge
-        that grows the state on repeated calls would corrupt it.
-        """
-        with open("tests/data/recording.json", "r") as file:
-            lines = file.read()
-        state: "Recording" = jsonpickle.decode(lines, keys=True)
-        remote: "Recording" = jsonpickle.decode(lines, keys=True)
+            recording.merge(remote)
+            self.assertEqual(recording.all_time_barked, days_first)
+            self.assertEqual(len(recording.activity_tracker), activities_first)
 
-        state.merge(remote)
-        time_after_first = dict(state._time_barked)
-        activities_after_first = len(state.activity_tracker)
-        start_end_after_first = len(state.start_end)
+    def test_start_end_sessions_from_events(self) -> None:
+        with TemporaryDirectory() as tmp:
+            recording = Recording.read(Path(tmp), sync_service=self.sync)
+            self.assertEqual(recording.start_end, [])
 
-        state.merge(remote)
-        self.assertEqual(state._time_barked, time_after_first)
-        self.assertEqual(len(state.activity_tracker), activities_after_first)
-        self.assertEqual(len(state.start_end), start_end_after_first)
-
-    @mock.patch.object(Recording, "save", return_value="None")
-    def test_merge_sums_days_of_both_states(self, _: Recording) -> None:
-        """Days only present in one state are kept: the old dict-union
-        merge silently dropped the days of the merged state."""
-        with open("tests/data/recording.json", "r") as file:
-            lines = file.read()
-        state: "Recording" = jsonpickle.decode(lines, keys=True)
-        remote: "Recording" = jsonpickle.decode(lines, keys=True)
-        remote._time_barked = {"2024-01-01": timedelta(hours=2)}
-        state._time_barked = {"2024-01-01": timedelta(hours=1), "today": timedelta(2)}
-
-        state.merge(remote)
-        self.assertEqual(state._time_barked["2024-01-01"], timedelta(hours=2))
-        self.assertEqual(state._time_barked["today"], timedelta(2))
+            recording.start = datetime.now(tz=timezone.utc)
+            recording.end(datetime.now(tz=timezone.utc))
+            self.assertEqual(len(recording.start_end), 1)
 
 
 if __name__ == "__main__":

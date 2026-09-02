@@ -4,11 +4,17 @@ from pathlib import Path
 from typing import Callable
 
 import numpy as np
-import tensorflow as tf
-from scipy.io import wavfile
+try:
+    import tensorflow as tf
+except ImportError as import_error:  # pragma: no cover - depends on install
+    raise ImportError(
+        "YamnetLiteRecorder needs TensorFlow, which is an optional extra. "
+        "Install it with: pip install bark_monitor[tf]"
+    ) from import_error
 
 from bark_monitor.base_sync import BaseSync
 from bark_monitor.recorders.wave_recorder import WaveRecorder
+
 
 class YamnetLiteRecorder(WaveRecorder):
     """https://tfhub.dev/google/lite-model/yamnet/classification/tflite/1"""
@@ -45,19 +51,17 @@ class YamnetLiteRecorder(WaveRecorder):
             send_text_callback=send_text_callback,
         )
 
-    def _detect(self, wave_file: Path) -> str:
-        sample_rate, wav_data = wavfile.read(wave_file, "rb")  # type: ignore
-        sample_rate, wav_data = WaveRecorder.ensure_sample_rate(sample_rate, wav_data)
-        waveform = wav_data / tf.int16.max
+    def _detect_waveform(self, waveform: np.ndarray) -> str:
+        data = waveform / tf.int16.max
 
-        if waveform.shape[0] != self._chunk:
+        if data.shape[0] != self._chunk:
             raise RuntimeError("Wrong sample size for tf lite Yamnet model")
 
         self._interpreter.resize_tensor_input(
-            self._waveform_input_index, [waveform.size], strict=True
+            self._waveform_input_index, [data.size], strict=True
         )
         self._interpreter.allocate_tensors()
-        self._interpreter.set_tensor(self._waveform_input_index, np.float32(waveform))
+        self._interpreter.set_tensor(self._waveform_input_index, np.float32(data))
         self._interpreter.invoke()
         scores = self._interpreter.get_tensor(self._scores_output_index)
 

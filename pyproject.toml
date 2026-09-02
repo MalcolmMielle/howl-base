@@ -13,11 +13,8 @@ dependencies = [
   "pandas>=2.2.3",
   "python-telegram-bot>=21.9",
   "requests>=2.32.3",
-  "tensorflow-hub>=0.16.1",
-  "tensorflow>=2.18.0",
   "numpy>=2.0.2",
   "pyaudio>=0.2.14",
-  "scipy>=1.14.1",
   "tyro>=0.9.24",
   "fastapi[standard]>=0.115.12",
   "uvicorn[standard]>=0.34.3",
@@ -49,6 +46,11 @@ dynamic = ["version"]
 
 
 [project.optional-dependencies]
+tf = [
+  "tensorflow>=2.18.0",
+  "tensorflow-hub>=0.16.1",
+  "scipy>=1.14.1",
+]
 docs = ["mkdocs >= 1.4.3", "mkdocs-material >= 9.1.17"]
 
 [project.scripts]

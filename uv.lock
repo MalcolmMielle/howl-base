@@ -201,9 +201,6 @@ dependencies = [
     { name = "pyaudio" },
     { name = "python-telegram-bot" },
     { name = "requests" },
-    { name = "scipy" },
-    { name = "tensorflow" },
-    { name = "tensorflow-hub" },
     { name = "tyro" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -212,6 +209,11 @@ dependencies = [
 docs = [
     { name = "mkdocs" },
     { name = "mkdocs-material" },
+]
+tf = [
+    { name = "scipy" },
+    { name = "tensorflow" },
+    { name = "tensorflow-hub" },
 ]
 
 [package.dev-dependencies]
@@ -237,13 +239,13 @@ requires-dist = [
     { name = "pyaudio", specifier = ">=0.2.14" },
     { name = "python-telegram-bot", specifier = ">=21.9" },
     { name = "requests", specifier = ">=2.32.3" },
-    { name = "scipy", specifier = ">=1.14.1" },
-    { name = "tensorflow", specifier = ">=2.18.0" },
-    { name = "tensorflow-hub", specifier = ">=0.16.1" },
+    { name = "scipy", marker = "extra == 'tf'", specifier = ">=1.14.1" },
+    { name = "tensorflow", marker = "extra == 'tf'", specifier = ">=2.18.0" },
+    { name = "tensorflow-hub", marker = "extra == 'tf'", specifier = ">=0.16.1" },
     { name = "tyro", specifier = ">=0.9.24" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34.3" },
 ]
-provides-extras = ["docs"]
+provides-extras = ["docs", "tf"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "ruff", specifier = ">=0.8.6" }]
