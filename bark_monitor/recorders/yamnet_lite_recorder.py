@@ -1,4 +1,5 @@
 import zipfile
+from importlib.resources import files
 from pathlib import Path
 from typing import Callable
 
@@ -8,7 +9,6 @@ from scipy.io import wavfile
 
 from bark_monitor.base_sync import BaseSync
 from bark_monitor.recorders.wave_recorder import WaveRecorder
-
 
 class YamnetLiteRecorder(WaveRecorder):
     """https://tfhub.dev/google/lite-model/yamnet/classification/tflite/1"""
@@ -21,7 +21,9 @@ class YamnetLiteRecorder(WaveRecorder):
         framerate: int = 16000,
         send_text_callback: Callable[[str], None] | None = None,
     ) -> None:
-        model_path = Path("models", "lite-model_yamnet_classification_tflite_1.tflite")
+        model_path = Path(
+            str(files("bark_monitor").joinpath("models/model.tflite"))
+        )
         self._interpreter = tf.lite.Interpreter(str(model_path))
         labels_file = zipfile.ZipFile(model_path).open("yamnet_label_list.txt")
         self._labels = [

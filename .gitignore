@@ -10,3 +10,5 @@ client_secrets.json
 __pycache__/
 
 store/*
+
+_version.py

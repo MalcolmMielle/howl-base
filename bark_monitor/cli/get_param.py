@@ -1,8 +1,26 @@
+import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Self
+from typing import Self, TypeVar
 
 import jsonpickle
+import tyro
+
+T = TypeVar("T")
+
+
+def parse_cli_args(config_class: type[T]) -> T:
+    """Parse command line arguments, either from ``--config-file`` or interactively.
+
+    Handles the command line argument parsing shared by the CLI entry points:
+    a parameter set is either loaded from the file following ``--config-file``
+    or built interactively with `tyro`. Without ``--config-file``, `tyro.cli` is
+    invoked which will print help and exit when ``--help`` is used, so the
+    argument indexing below never fails in that case.
+    """
+    if "--config-file" in sys.argv:
+        return config_class.read(Path(sys.argv[sys.argv.index("--config-file") + 1]))
+    return tyro.cli(config_class)
 
 
 @dataclass(kw_only=True)

@@ -4,9 +4,6 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bark_monitor"
-description = "A package to monitor your dog's barks"
-authors = [{ name = "Malcolm Mielle", email = "malcolm.mielle@ik.me" }]
-readme = "README.md"
 dependencies = [
   "google-api-python-client>=2.155.0",
   "google-auth-httplib2>=0.2.0",
@@ -18,7 +15,6 @@ dependencies = [
   "requests>=2.32.3",
   "tensorflow-hub>=0.16.1",
   "tensorflow>=2.18.0",
-  "wave>=0.0.2",
   "numpy>=2.0.2",
   "pyaudio>=0.2.14",
   "scipy>=1.14.1",
@@ -40,10 +36,14 @@ keywords = [
 requires-python = ">=3.12"
 license = { file = "LICENSE.md" }
 classifiers = [
+  "Development Status :: 4 - Beta",
   "Operating System :: OS Independent",
   "Programming Language :: Python",
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
+  "Topic :: Multimedia :: Sound/Audio :: Analysis",
+  "Topic :: Multimedia :: Sound/Audio :: Capture/Recording",
 ]
 dynamic = ["version"]
 
@@ -52,17 +52,15 @@ dynamic = ["version"]
 docs = ["mkdocs >= 1.4.3", "mkdocs-material >= 9.1.17"]
 
 [project.scripts]
-bark-monitor = "bark_monitor.cli.yamnet_record:main"
-bark-monitor-lite = "bark_monitor.cli.yamnet_lite_record:main"
-bark-monitor-amplitude = "bark_monitor.cli.record:main"
+bark-monitor = "bark_monitor.cli.telegram.yamnet_record:main"
+bark-monitor-lite = "bark_monitor.cli.telegram.yamnet_lite_record:main"
 
 [project.urls]
 repository = "https://codeberg.org/MalcolmMielle/bark_monitor"
 documentation = "https://malcolmmielle.codeberg.page/bark_monitor/@pages/"
 
-[tool.uv]
-dev-dependencies = ["ruff>=0.8.6"]
-
+[dependency-groups]
+dev = ["ruff>=0.8.6"]
 # RUFF
 [tool.ruff]
 line-length = 88
@@ -110,6 +108,10 @@ source = "vcs"
 
 [tool.hatch.version.raw-options]
 version_scheme = "no-guess-dev"
+
+[tool.hatch.build.targets.wheel]
+packages = ["bark_monitor"]
+artifacts = ["bark_monitor/models/*.tflite"]
 
 [tool.hatch.build.hooks.vcs]
 version-file = "_version.py"

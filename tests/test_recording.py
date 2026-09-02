@@ -94,3 +94,44 @@ class TestRecording(unittest.TestCase):
 
         state.merge(state2)
         self.assertEqual(len(state.start_end), 2)
+
+    @mock.patch.object(Recording, "save", return_value="None")
+    def test_merge_is_idempotent(self, _: Recording) -> None:
+        """Merging a state twice must not change the result.
+
+        `read` merges the synced remote state on every call: a merge
+        that grows the state on repeated calls would corrupt it.
+        """
+        with open("tests/data/recording.json", "r") as file:
+            lines = file.read()
+        state: "Recording" = jsonpickle.decode(lines, keys=True)
+        remote: "Recording" = jsonpickle.decode(lines, keys=True)
+
+        state.merge(remote)
+        time_after_first = dict(state._time_barked)
+        activities_after_first = len(state.activity_tracker)
+        start_end_after_first = len(state.start_end)
+
+        state.merge(remote)
+        self.assertEqual(state._time_barked, time_after_first)
+        self.assertEqual(len(state.activity_tracker), activities_after_first)
+        self.assertEqual(len(state.start_end), start_end_after_first)
+
+    @mock.patch.object(Recording, "save", return_value="None")
+    def test_merge_sums_days_of_both_states(self, _: Recording) -> None:
+        """Days only present in one state are kept: the old dict-union
+        merge silently dropped the days of the merged state."""
+        with open("tests/data/recording.json", "r") as file:
+            lines = file.read()
+        state: "Recording" = jsonpickle.decode(lines, keys=True)
+        remote: "Recording" = jsonpickle.decode(lines, keys=True)
+        remote._time_barked = {"2024-01-01": timedelta(hours=2)}
+        state._time_barked = {"2024-01-01": timedelta(hours=1), "today": timedelta(2)}
+
+        state.merge(remote)
+        self.assertEqual(state._time_barked["2024-01-01"], timedelta(hours=2))
+        self.assertEqual(state._time_barked["today"], timedelta(2))
+
+
+if __name__ == "__main__":
+    unittest.main()

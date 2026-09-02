@@ -1,5 +1,6 @@
 import uuid
 from collections import deque
+from itertools import chain
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -121,7 +122,6 @@ class Recording:
             day = datetime.now().strftime("%d-%m-%Y")
         if day not in self._time_barked:
             self._time_barked[day] = timedelta(0)
-        timedelta(0)
         self._time_barked[day] = self._time_barked[day] + value
         self.save()
 
@@ -156,17 +156,48 @@ class Recording:
         sync_service.update_file(self._path)
 
     def merge(self, recording: "Recording") -> None:
+        """Merge ``recording`` state into this state.
+
+        The merge is idempotent: it is safe to call it repeatedly with
+        the same state (which happens since `read` merges the synced
+        state on every call).
+
+        - ``start_end`` entries are deduplicated.
+        - activities are deduplicated on their ``uid``: the same
+          activity loaded from two states is kept only once.
+        - for each day the largest barking time of the two states is
+          kept. Taking the max (instead of summing) means a state that
+          already contains the days of the other does not grow on
+          repeated merges. The previous implementation silently dropped
+          the days of the merged state, losing barking time.
+
+        Note: two devices each recording a part of the same day will
+        under report: their partial times are not summed. This needs a
+        per-event history to be solved correctly.
+        """
         for el in recording.start_end:
             if el not in self.start_end:
                 self.start_end.append(el)
-        self._activity_tracker = recording.activity_tracker + self._activity_tracker
-        self._activity_tracker = deque(
-            sorted(
-                self._activity_tracker, key=lambda activity: activity.date, reverse=True
-            )
-        )
 
-        self._time_barked = recording.all_time_barked | self._time_barked
+        merged: deque[Activity] = deque()
+        seen_uid: set[str] = set()
+        for activity in sorted(
+            chain(self._activity_tracker, recording.activity_tracker),
+            key=lambda activity: getattr(activity, "date", datetime.min),
+        ):
+            uid = getattr(activity, "uid", None)
+            if uid is not None:
+                if uid in seen_uid:
+                    continue
+                seen_uid.add(uid)
+            merged.append(activity)
+        self._activity_tracker = merged
+
+        for day, barked in recording.all_time_barked.items():
+            self._time_barked[day] = max(
+                self._time_barked.get(day, timedelta(0)), barked
+            )
+
 
     @classmethod
     def read(cls, output_folder: Path, sync_service: BaseSync) -> "Recording":
@@ -193,7 +224,6 @@ class Recording:
     def feed_data(self) -> dict[str, Any]:
         items = []
         for activity in self._activity_tracker:
-            print("Date", activity.date.isoformat())
             items.append(activity.to_rss_feed_item())
         return {
             "title": "Bark monitor",

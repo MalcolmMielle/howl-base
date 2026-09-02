@@ -1,19 +1,16 @@
-import sys
-from pathlib import Path
-
-import tyro
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from bark_monitor import logger
+from bark_monitor.cli.get_param import parse_cli_args
 from bark_monitor.cli.web_service.fastapi_server import fasdtapi_webserver
 from bark_monitor.cli.web_service.web_server_param import WebServerParameters
 from bark_monitor.next_cloud_sync import NextCloudSync
 from bark_monitor.recorders.yamnet_recorder import YamnetRecorder
 
 
-def main():
+def main() -> None:
     logger.warning(
         "\n\n\n/*************\nIMPORTANT: If using the snap make sure to plug all the"
         " available slots with "
@@ -21,16 +18,7 @@ def main():
         "See available slots with `snap connections bark-monitor`\n/*************\n\n\n"
     )
 
-    if sys.argv[1] == "--help":
-        print(
-            "Either load a config file by using --config-file followed by the path to"
-            + "the file or create a new parameter set by using: \n"
-        )
-        parameters = tyro.cli(WebServerParameters)
-    if sys.argv[1] == "--config-file":
-        parameters = WebServerParameters.read(Path(sys.argv[2]))
-    else:
-        parameters = tyro.cli(WebServerParameters)
+    parameters = parse_cli_args(WebServerParameters)
 
     assert parameters.nextcloud_parameters is not None
     sync_service = NextCloudSync(
@@ -58,8 +46,8 @@ def main():
         allow_headers=["*"],
     )
 
-    fasdtapi_webserver(app=app, recorder=recorder)
-    assert parameters is not None
+    fasdtapi_webserver(app=app, recorder=recorder, auth_token=parameters.server_token)
+
     uvicorn.run(app, host=parameters.server_url, port=8000)
 
 

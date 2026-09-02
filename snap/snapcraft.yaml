@@ -73,7 +73,7 @@ parts:
 
 apps:
   bark-monitor:
-    command: bin/python3 $SNAP/lib/python3.12/site-packages/bark_monitor/cli/yamnet_record.py
+    command: bin/bark-monitor
     plugs:
       - alsa
       - audio-playback

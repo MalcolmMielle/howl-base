@@ -1,5 +1,5 @@
 version = 1
-revision = 2
+revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.13'",
@@ -206,7 +206,6 @@ dependencies = [
     { name = "tensorflow-hub" },
     { name = "tyro" },
     { name = "uvicorn", extra = ["standard"] },
-    { name = "wave" },
 ]
 
 [package.optional-dependencies]
@@ -243,7 +242,6 @@ requires-dist = [
     { name = "tensorflow-hub", specifier = ">=0.16.1" },
     { name = "tyro", specifier = ">=0.9.24" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34.3" },
-    { name = "wave", specifier = ">=0.0.2" },
 ]
 provides-extras = ["docs"]
 
@@ -2433,12 +2431,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/bf/15/714d6ef307f803f236d69ee9d421763707899d6298d9f3183e55e366d9af/watchfiles-1.0.5-cp313-cp313-win32.whl", hash = "sha256:4a8ec1e4e16e2d5bafc9ba82f7aaecfeec990ca7cd27e84fb6f191804ed2fcfc", size = 277804, upload-time = "2025-04-08T10:35:51.093Z" },
     { url = "https://files.pythonhosted.org/packages/a8/b4/c57b99518fadf431f3ef47a610839e46e5f8abf9814f969859d1c65c02c7/watchfiles-1.0.5-cp313-cp313-win_amd64.whl", hash = "sha256:f436601594f15bf406518af922a89dcaab416568edb6f65c4e5bbbad1ea45c11", size = 291087, upload-time = "2025-04-08T10:35:52.458Z" },
 ]
-
-[[package]]
-name = "wave"
-version = "0.0.2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/df/33/5a06e0c47a147b2683876ba7c576fad13e92b0b16755eb431e56c341e0cf/Wave-0.0.2.tar.gz", hash = "sha256:5a895bb85e04e38c82dba90d66a5ae8f488b50c58f3fc4df868a5bcdcabb8632", size = 27334, upload-time = "2011-01-09T22:48:14.878Z" }
 
 [[package]]
 name = "websockets"
