@@ -1,0 +1,14 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bark-events"
+version = "0.1.0"
+description = "Shared event-log contract for bark_monitor: hash chain, canonical encoding, event kinds, DDL"
+requires-python = ">=3.12"
+license = "AGPL-3.0-or-later"
+dependencies = []
+
+[tool.hatch.build.targets.wheel]
+packages = ["bark_events"]

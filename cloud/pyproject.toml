@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bark-monitor-cloud"
+version = "0.1.0"
+description = "Hosted dashboard API for bark_monitor: devices, verified event mirror, evidence reports"
+dependencies = [
+  "fastapi>=0.115.12",
+  "uvicorn[standard]>=0.34.3",
+  "bark-events",
+  "pydantic>=2.0",
+  "pydantic-settings>=2.0",
+  "python-multipart>=0.0.20",
+  "httpx>=0.28.0",
+  "itsdangerous>=2.2.0",
+  "PyJWT>=2.10.0",
+]
+
+[tool.uv.sources]
+bark-events = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F"]
+ignore = ["F722", "F821"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["bark_monitor_cloud"]

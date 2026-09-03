@@ -14,32 +14,43 @@ Design
 - Timestamps are stored as ISO 8601 UTC *with* timezone offset. Day
   keys are ``%Y-%m-%d`` of the local timezone (the day a user
   experienced), recomputed from the UTC instant on load.
+- The hashing/canonical-encoding/event-kinds contract lives in the
+  shared ``bark-events`` package, used by the device store and the
+  cloud mirror alike: both sides must hash identically.
+- Bark events carry the local ``day`` key in their payload. `append`
+  is the single derivation point: it adds the key, hashes the payload
+  with it, and updates the materialized ``days`` table from it, so the
+  aggregate and the payload agree by construction. The cloud derives
+  its day totals from the same payload key.
 
 Concurrency: the recorder thread is the only writer. `append` is
 serialized by the SQLite lock. Readers use separate connections in
 WAL mode and never block the writer.
 """
-
-import hashlib
 import json
-
-import jsonpickle
-import tempfile
 import sqlite3
+import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import jsonpickle
+
+from bark_events import (
+    DAYS_TABLE_BARE,
+    EVENTS_TABLE_BARE,
+    EVENT_KIND_ACTIVITY,
+    EVENT_KIND_BARK,
+    EVENT_KIND_RECORDING_START,
+    EVENT_KIND_RECORDING_STOP,
+    GENESIS_HASH,
+    canonical_payload,
+    hash_event,
+    verify_chain as verify_event_chain,
+)
+
 SCHEMA_VERSION = 1
 """Bump when the schema changes; add a migration branch in _migrate."""
-
-GENESIS_HASH = "0" * 64
-"""prev_hash of the first event: the chain start."""
-
-EVENT_KIND_BARK = "bark"
-EVENT_KIND_ACTIVITY = "activity"
-EVENT_KIND_RECORDING_START = "recording_start"
-EVENT_KIND_RECORDING_STOP = "recording_stop"
 
 
 def _utcnow() -> datetime:
@@ -57,11 +68,6 @@ def _local_day(timestamp: datetime) -> str:
         # Legacy naive timestamp: assume it was recorded in local time.
         timestamp = timestamp.astimezone()
     return timestamp.astimezone().strftime("%Y-%m-%d")
-
-
-def _canonical_payload(payload: dict[str, Any]) -> str:
-    # Stable JSON encoding so identical payloads hash identically.
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"))
 
 
 class EventStore:
@@ -112,26 +118,10 @@ class EventStore:
             else:
                 self._migrate(connection, int(stored["value"]))
 
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS events (
-                    id        INTEGER PRIMARY KEY AUTOINCREMENT,
-                    timestamp TEXT NOT NULL,
-                    kind      TEXT NOT NULL,
-                    payload   TEXT NOT NULL,
-                    prev_hash TEXT NOT NULL,
-                    hash      TEXT NOT NULL
-                )
-                """
-            )
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS days (
-                    day             TEXT PRIMARY KEY,
-                    seconds_barked  INTEGER NOT NULL
-                )
-                """
-            )
+            # Shared DDL from bark-events: byte-identical table shape
+            # on device and cloud (the cloud adds its tenant columns).
+            connection.execute(EVENTS_TABLE_BARE)
+            connection.execute(DAYS_TABLE_BARE)
 
     def _migrate(self, connection: sqlite3.Connection, version: int) -> None:
         """Migrate an existing database to the current schema version.
@@ -151,18 +141,6 @@ class EventStore:
     # ------------------------------------------------------------------ #
     # hash chain
 
-    @staticmethod
-    def _hash_event(timestamp: str, kind: str, payload: str, prev_hash: str) -> str:
-        digest = hashlib.sha256()
-        digest.update(timestamp.encode("utf-8"))
-        digest.update(b"\x1f")  # field separator
-        digest.update(kind.encode("utf-8"))
-        digest.update(b"\x1f")
-        digest.update(payload.encode("utf-8"))
-        digest.update(b"\x1f")
-        digest.update(prev_hash.encode("utf-8"))
-        return digest.hexdigest()
-
     def _head_hash(self, connection: sqlite3.Connection) -> str:
         row = connection.execute(
             "SELECT hash FROM events ORDER BY id DESC LIMIT 1"
@@ -177,6 +155,11 @@ class EventStore:
     ) -> int:
         """Append one event and update the day aggregates.
 
+        For ``bark`` events the local day key is added to the payload
+        here (single derivation point): the hashed payload, the
+        materialized ``days`` table and (via the cloud mirror) the
+        cloud's day totals all read the same key.
+
         :param timestamp: optional explicit timestamp (tz-aware). Mainly
             for tests and migrations; defaults to now.
         :return: the id of the appended event.
@@ -186,13 +169,16 @@ class EventStore:
         elif timestamp.tzinfo is None:
             raise ValueError("event timestamps must be timezone-aware")
 
+        if kind == EVENT_KIND_BARK and "day" not in payload:
+            payload = {**payload, "day": _local_day(timestamp)}
+
         connection = self._connect()
         try:
             with connection:
                 prev_hash = self._head_hash(connection)
                 ts = timestamp.isoformat()
-                payload_text = _canonical_payload(payload)
-                hash_ = self._hash_event(ts, kind, payload_text, prev_hash)
+                payload_text = canonical_payload(payload)
+                hash_ = hash_event(ts, kind, payload_text, prev_hash)
                 cursor = connection.execute(
                     """
                     INSERT INTO events (timestamp, kind, payload, prev_hash, hash)
@@ -205,7 +191,6 @@ class EventStore:
                 if kind == EVENT_KIND_BARK:
                     seconds = int(payload.get("seconds", 0))
                     if seconds > 0:
-                        day = _local_day(timestamp)
                         connection.execute(
                             """
                             INSERT INTO days (day, seconds_barked)
@@ -214,9 +199,10 @@ class EventStore:
                             seconds_barked =
                                 seconds_barked + excluded.seconds_barked
                             """,
-                            (day, seconds),
+                            (payload["day"], seconds),
                         )
-            return event_id
+
+                return event_id
         finally:
             connection.close()
 
@@ -280,19 +266,19 @@ class EventStore:
         with self._connect() as connection:
             rows = connection.execute("SELECT * FROM events ORDER BY id ASC").fetchall()
 
-        expected_prev = GENESIS_HASH
-        for row in rows:
-            if row["prev_hash"] != expected_prev:
-                return False
-            if (
-                self._hash_event(
-                    row["timestamp"], row["kind"], row["payload"], row["prev_hash"]
-                )
-                != row["hash"]
-            ):
-                return False
-            expected_prev = row["hash"]
-        return True
+        # The shared verifier works on the raw string form (exactly
+        # what is hashed), so no payload decoding happens here.
+        events = [
+            {
+                "timestamp": row["timestamp"],
+                "kind": row["kind"],
+                "payload": row["payload"],
+                "prev_hash": row["prev_hash"],
+                "hash": row["hash"],
+            }
+            for row in rows
+        ]
+        return verify_event_chain(events)
 
     def head_hash(self) -> str | None:
         """Hash of the latest event (chain head), None when empty."""
@@ -480,6 +466,6 @@ class EventStore:
         with self._connect() as connection:
             row = connection.execute(
                 "SELECT 1 FROM events WHERE kind = ? AND timestamp = ? AND payload = ?",
-                (kind, timestamp.isoformat(), _canonical_payload(payload)),
+                (kind, timestamp.isoformat(), canonical_payload(payload)),
             ).fetchone()
         return row is not None

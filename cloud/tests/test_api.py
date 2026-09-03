@@ -1,0 +1,314 @@
+"""End-to-end cloud API tests through the FastAPI TestClient.
+
+Covers: magic-link auth, device create/pair/push lifecycle, chain
+verification at ingest (accept valid, reject tampered), day totals
+mirroring, dashboard reads, and cross-user isolation.
+"""
+
+from __future__ import annotations
+
+
+import os
+import sqlite3
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from bark_monitor_cloud.chain import GENESIS_HASH, canonical_payload, hash_event
+from bark_monitor_cloud.main import create_app
+
+
+@pytest.fixture()
+def client(tmp_path: Path) -> TestClient:
+    # Fresh DB per test; fixed secret so tokens verify across calls.
+    os.environ["BARK_CLOUD_SECRET_KEY"] = "test-secret"
+    os.environ["BARK_CLOUD_DATABASE_PATH"] = str(tmp_path / "test.db")
+    from bark_monitor_cloud import config
+
+    config.get_settings.cache_clear()
+    app = create_app(str(tmp_path / "test.db"))
+    return TestClient(app)
+
+
+def _make_chain(n: int) -> list[dict]:
+    """Build a valid device-style chain of n bark events.
+
+    Mirrors the real device: `append` injects the device-local ``day``
+    key into bark payloads, so cloud-side tests must too.
+    """
+    events = []
+    prev = GENESIS_HASH
+    for i in range(n):
+        timestamp = f"2025-06-0{i + 1}T10:00:00+00:00"
+        payload = canonical_payload(
+            {"seconds": 5 * (i + 1), "day": f"2025-06-0{i + 1}"}
+        )
+        hash_ = hash_event(timestamp, "bark", payload, prev)
+        events.append(
+            {
+                "timestamp": timestamp,
+                "kind": "bark",
+                "payload": {"seconds": 5 * (i + 1), "day": f"2025-06-0{i + 1}"},
+                "prev_hash": prev,
+                "hash": hash_,
+            }
+        )
+        prev = hash_
+    return events
+
+def _auth_headers(client: TestClient, email: str = "user@example.com") -> dict:
+    client.post("/auth/magic", json={"email": email})
+    # Dev sender prints the link; grab the token from the last row.
+    connection = sqlite3.connect(
+        os.environ["BARK_CLOUD_DATABASE_PATH"]
+    )
+    connection.row_factory = sqlite3.Row
+    row = connection.execute(
+        "SELECT token FROM magic_links ORDER BY created_at DESC LIMIT 1"
+    ).fetchone()
+    connection.close()
+    response = client.get("/auth/verify", params={"token": row["token"]})
+    assert response.status_code == 200
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+def _pair(client: TestClient, email: str = "user@example.com") -> dict:
+    headers = _auth_headers(client, email)
+    response = client.post("/devices", json={"name": "Living room"}, headers=headers)
+    assert response.status_code == 201
+    device = response.json()
+    pair = client.post(
+        "/devices/pair",
+        json={
+            "pairing_code": device["pairing_code"],
+            "device_uid": "uid-123",
+        },
+    )
+    assert pair.status_code == 200
+    return {
+        "device": device,
+        "device_token": pair.json()["device_token"],
+        "headers": headers,
+    }
+
+
+class TestAuth:
+    def test_magic_link_flow_creates_user(self, client: TestClient) -> None:
+        headers = _auth_headers(client, "new@example.com")
+        assert headers["Authorization"].startswith("Bearer ")
+
+    def test_bad_token_rejected(self, client: TestClient) -> None:
+        response = client.get("/auth/verify", params={"token": "nope"})
+        assert response.status_code == 404
+
+    def test_expired_link_rejected(self, client: TestClient) -> None:
+        _auth_headers(client)
+        # Request a second link: the first was consumed, this one is fresh
+        client.post("/auth/magic", json={"email": "user@example.com"})
+        connection = sqlite3.connect(os.environ["BARK_CLOUD_DATABASE_PATH"])
+        connection.execute(
+            "UPDATE magic_links SET expires_at = '2020-01-01T00:00:00+00:00'"
+        )
+        connection.commit()
+        connection.close()
+        connection = sqlite3.connect(os.environ["BARK_CLOUD_DATABASE_PATH"])
+        connection.row_factory = sqlite3.Row
+        row = connection.execute(
+            "SELECT token FROM magic_links LIMIT 1"
+        ).fetchone()
+        connection.close()
+        response = client.get("/auth/verify", params={"token": row["token"]})
+        assert response.status_code == 410
+
+
+class TestDevices:
+    def test_create_and_list(self, client: TestClient) -> None:
+        pair = _pair(client)
+        response = client.get("/devices", headers=pair["headers"])
+        assert response.status_code == 200
+        devices = response.json()
+        assert len(devices) == 1
+        assert devices[0]["name"] == "Living room"
+
+    def test_pair_binds_device_uid(self, client: TestClient) -> None:
+        pair = _pair(client)
+        # The one-time pairing code is consumed.
+        again = client.post(
+            "/devices/pair",
+            json={
+                "pairing_code": pair["device"]["pairing_code"],
+                "device_uid": "uid-123",
+            },
+        )
+        # The code was cleared on pairing: unknown.
+        assert again.status_code == 404
+
+    def test_delete_requires_ownership(self, client: TestClient) -> None:
+        pair = _pair(client, "owner@example.com")
+        other = _auth_headers(client, "other@example.com")
+        response = client.delete(
+            f"/devices/{pair['device']['id']}", headers=other
+        )
+        assert response.status_code == 404
+
+
+class TestIngest:
+    def test_push_and_ack(self, client: TestClient) -> None:
+        pair = _pair(client)
+        token_headers = {"Authorization": f"Bearer {pair['device_token']}"}
+        events = _make_chain(3)
+        response = client.post(
+            "/ingest/push",
+            json={"events": events, "last_device_event_id": 3},
+            headers=token_headers,
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["accepted"] == 3
+        assert body["duplicate"] == 0
+        assert body["acked_event_id"] == 3
+
+        # Re-push the same batch: all duplicates, ack unchanged.
+        response = client.post(
+            "/ingest/push",
+            json={"events": events, "last_device_event_id": 3},
+            headers=token_headers,
+        )
+        assert response.json()["duplicate"] == 3
+
+    def test_push_extends_with_segment(self, client: TestClient) -> None:
+        pair = _pair(client)
+        token_headers = {"Authorization": f"Bearer {pair['device_token']}"}
+        chain_events = _make_chain(3)
+        client.post(
+            "/ingest/push",
+            json={"events": chain_events, "last_device_event_id": 3},
+            headers=token_headers,
+        )
+
+        # Push only events 2 and 3 (the segment after the acked head 1).
+        response = client.post(
+            "/ingest/push",
+            json={"events": chain_events[1:], "last_device_event_id": 3},
+            headers=token_headers,
+        )
+        assert response.status_code == 200
+        assert response.json()["duplicate"] == 2
+
+    def test_tampered_event_rejected(self, client: TestClient) -> None:
+        pair = _pair(client)
+        token_headers = {"Authorization": f"Bearer {pair['device_token']}"}
+        events = _make_chain(3)
+        # Tamper: swap the payload seconds after hashing.
+        events[1]["payload"]["seconds"] = 999
+        response = client.post(
+            "/ingest/push",
+            json={"events": events, "last_device_event_id": 3},
+            headers=token_headers,
+        )
+        assert response.status_code == 409
+
+    def test_forged_prev_hash_rejected(self, client: TestClient) -> None:
+        pair = _pair(client)
+        token_headers = {"Authorization": f"Bearer {pair['device_token']}"}
+        events = _make_chain(3)
+        client.post(
+            "/ingest/push",
+            json={"events": events, "last_device_event_id": 3},
+            headers=token_headers,
+        )
+        # A new event claiming the wrong prev_hash.
+        timestamp = "2025-06-10T10:00:00+00:00"
+        payload = canonical_payload({"seconds": 1, "day": "2025-06-10"})
+        forged = hash_event(timestamp, "bark", payload, GENESIS_HASH)
+        response = client.post(
+            "/ingest/push",
+            json={
+                "events": [
+                    {
+                        "timestamp": timestamp,
+                        "kind": "bark",
+                        "payload": {"seconds": 1, "day": "2025-06-10"},
+                        "prev_hash": GENESIS_HASH,
+                        "hash": forged,
+                    }
+                ],
+                "last_device_event_id": 4,
+            },
+            headers=token_headers,
+        )
+        assert response.status_code == 409
+
+    def test_day_totals_derived(self, client: TestClient) -> None:
+        pair = _pair(client)
+        token_headers = {"Authorization": f"Bearer {pair['device_token']}"}
+        response = client.post(
+            "/ingest/push",
+            json={
+                "events": _make_chain(2),
+                "last_device_event_id": 2,
+            },
+            headers=token_headers,
+        )
+        assert response.status_code == 200
+
+        days = client.get(
+            "/api/days", params={"device_id": pair["device"]["id"]},
+            headers=pair["headers"],
+        ).json()
+        # Derived from the verified events: 5 + 10 seconds on the days
+        # the payloads carry (not any server-side timezone guess).
+        assert days == {"2025-06-01": 5, "2025-06-02": 10}
+
+    def test_legacy_day_totals_field_ignored(self, client: TestClient) -> None:
+        """Devices on the old protocol still sync (field ignored)."""
+        pair = _pair(client)
+        token_headers = {"Authorization": f"Bearer {pair['device_token']}"}
+        response = client.post(
+            "/ingest/push",
+            json={
+                "events": _make_chain(1),
+                "day_totals": [{"day": "2025-06-01", "seconds": 999}],
+                "last_device_event_id": 1,
+            },
+            headers=token_headers,
+        )
+        assert response.status_code == 200
+        days = client.get(
+            "/api/days", params={"device_id": pair["device"]["id"]},
+            headers=pair["headers"],
+        ).json()
+        # Derived, not mirrored: the bogus 999 never lands.
+        assert days == {"2025-06-01": 5}
+
+
+class TestDashboard:
+    def test_days_and_integrity(self, client: TestClient) -> None:
+        pair = _pair(client)
+        token_headers = {"Authorization": f"Bearer {pair['device_token']}"}
+        client.post(
+            "/ingest/push",
+            json={
+                "events": _make_chain(2),
+                "last_device_event_id": 2,
+            },
+            headers=token_headers,
+        )
+        integrity = client.get(
+            "/api/integrity",
+            params={"device_id": pair["device"]["id"]},
+            headers=pair["headers"],
+        ).json()
+        assert integrity["verified"] is True
+        assert integrity["event_count"] == 2
+
+    def test_cross_user_isolation(self, client: TestClient) -> None:
+        pair = _pair(client, "owner@example.com")
+        other_headers = _auth_headers(client, "other@example.com")
+        response = client.get(
+            "/api/integrity",
+            params={"device_id": pair["device"]["id"]},
+            headers=other_headers,
+        )
+        assert response.status_code == 404

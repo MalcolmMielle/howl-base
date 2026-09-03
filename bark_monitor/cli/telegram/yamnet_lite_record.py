@@ -1,8 +1,7 @@
 from bark_monitor import logger
 from bark_monitor.bots.very_bark_telegram_bot import VeryBarkTelegramBot
 from bark_monitor.cli.get_param import Parameters, parse_cli_args
-from bark_monitor.google_sync import GoogleSync
-from bark_monitor.next_cloud_sync import NextCloudSync
+from bark_monitor.cli.build_sync import build_sync_service
 from bark_monitor.recorders.yamnet_lite_recorder import YamnetLiteRecorder
 
 
@@ -16,16 +15,7 @@ def main() -> None:
 
     parameters = parse_cli_args(Parameters)
 
-    if parameters.nextcloud_parameters is not None:
-        sync_service = NextCloudSync(
-            server=parameters.nextcloud_parameters.server,
-            user=parameters.nextcloud_parameters.user,
-            passwd=parameters.nextcloud_parameters.passwd,
-        )
-    elif parameters.google_creds is not None:
-        sync_service = GoogleSync(credential_file=parameters.google_creds)
-    else:
-        raise RuntimeError("Please provide either google_creds or nextcloud_parameters")
+    sync_service = build_sync_service(parameters)
 
     if parameters.api_key is None:
         raise RuntimeError("Please provide a Telegram bot API key")

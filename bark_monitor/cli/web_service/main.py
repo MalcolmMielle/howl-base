@@ -4,9 +4,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from bark_monitor import logger
 from bark_monitor.cli.get_param import parse_cli_args
+from bark_monitor.cli.build_sync import build_sync_service
 from bark_monitor.cli.web_service.fastapi_server import fasdtapi_webserver
 from bark_monitor.cli.web_service.web_server_param import WebServerParameters
-from bark_monitor.next_cloud_sync import NextCloudSync
 from bark_monitor.recorders.yamnet_recorder import YamnetRecorder
 
 
@@ -20,12 +20,10 @@ def main() -> None:
 
     parameters = parse_cli_args(WebServerParameters)
 
-    assert parameters.nextcloud_parameters is not None
-    sync_service = NextCloudSync(
-        server=parameters.nextcloud_parameters.server,
-        user=parameters.nextcloud_parameters.user,
-        passwd=parameters.nextcloud_parameters.passwd,
-    )
+    assert parameters.nextcloud_parameters is not None or (
+        parameters.google_creds is not None
+    ) or parameters.cloud_parameters is not None
+    sync_service = build_sync_service(parameters)
 
     recorder = YamnetRecorder(
         sync=sync_service,

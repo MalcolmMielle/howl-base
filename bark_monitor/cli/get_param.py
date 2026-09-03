@@ -38,6 +38,14 @@ class NextCloudParameters:
 
 
 @dataclass(kw_only=True)
+class CloudParameters:
+    server_url: str
+    device_token: str | None = None
+    """Token from pairing; None until `bark-monitor-cloud-pair` ran."""
+
+
+
+@dataclass(kw_only=True)
 class ThingsBoardParameters:
     thingsboard_ip: str
     thingsboard_port: int
@@ -74,6 +82,9 @@ class Parameters:
 
     thingsboard_parameters: ThingsBoardParameters | None = None
     """Thingboard parameters"""
+
+    cloud_parameters: CloudParameters | None = None
+    """Hosted bark_monitor cloud (dashboard) parameters"""
 
     def __post_init__(self) -> None:
         self.output_folder.mkdir(parents=True, exist_ok=True)

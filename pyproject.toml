@@ -8,6 +8,7 @@ dependencies = [
   "google-api-python-client>=2.155.0",
   "google-auth-httplib2>=0.2.0",
   "google-auth-oauthlib>=1.2.1",
+  "bark-events",
   "jsonpickle>=4.0.0",
   "oauth2client>=4.1.3",
   "pandas>=2.2.3",
@@ -56,13 +57,20 @@ docs = ["mkdocs >= 1.4.3", "mkdocs-material >= 9.1.17"]
 [project.scripts]
 bark-monitor = "bark_monitor.cli.telegram.yamnet_record:main"
 bark-monitor-lite = "bark_monitor.cli.telegram.yamnet_lite_record:main"
-
+bark-monitor-cloud-pair = "bark_monitor.cli.cloud_pair:main"
 [project.urls]
 repository = "https://codeberg.org/MalcolmMielle/bark_monitor"
 documentation = "https://malcolmmielle.codeberg.page/bark_monitor/@pages/"
 
 [dependency-groups]
 dev = ["ruff>=0.8.6"]
+
+[tool.uv.sources]
+bark-events = { workspace = true }
+
+[tool.uv.workspace]
+members = ["cloud", "bark_events"]
+
 # RUFF
 [tool.ruff]
 line-length = 88
