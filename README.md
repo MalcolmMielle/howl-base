@@ -30,6 +30,7 @@ The bark monitor will:
 * Monitor its barking real time and send you notification through a Matrix bot/Telegram bot/RSS feed when your neighbor drives the dog crazy and they barks.
   Detection of the bark can be done using the [Yamnet](https://www.tensorflow.org/hub/tutorials/yamnet) neural network implemented in tensorflow, or the amplitude of the signal.
   Using Yamnet, cats are also tracked ;).
+* Store every bark in a tamper-evident event log (`recording.db`, one SQLite file to back up) and sync it to Nextcloud, Google drive, or the hosted cloud dashboard.
 
 ## Install and use
 
@@ -41,5 +42,9 @@ Contributions are always welcome to help show my neighbor is wrong!
 
 Code submitted should be formatted with [ruff](https://docs.astral.sh/ruff/) and the code is managed with [uv](https://docs.astral.sh/uv/).
 All methods should be type hinted and return types should always be present even when it's `None`.
+
+> TensorFlow is an optional dependency: `pip install "bark-monitor[tf]"` for the recording commands.
+
+Documentation lives in `docs/` (mkdocs) and is published from the main branch by CI; see [docs](https://malcolmmielle.codeberg.page/bark_monitor/@pages/).
 
 If possible, submit unit tests and a picture of your dog with your PR (I also accept cat pictures as payments).

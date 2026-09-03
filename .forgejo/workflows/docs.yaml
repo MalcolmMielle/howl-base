@@ -1,0 +1,65 @@
+name: Publish docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+  workflow_dispatch:
+
+jobs:
+  docs:
+    name: Build and publish the documentation
+    runs-on: codeberg-tiny-lazy
+    container:
+      image: ghcr.io/catthehacker/ubuntu:act-latest
+    steps:
+      - uses: https://code.forgejo.org/actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: https://code.forgejo.org/actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # The pages branch is checked out separately: the checkout action
+      # persists the token's credentials so the push at the end needs no
+      # manual authentication.
+      - uses: https://code.forgejo.org/actions/checkout@v4
+        with:
+          ref: pages
+          fetch-depth: 1
+          path: deploy
+
+      - name: Install uv
+        uses: https://github.com/astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          prune-cache: false
+          cache-dependency-glob: "uv.lock"
+          github-token: ${{ secrets.GITHUBAUTH }}
+
+      - name: Build the docs
+        # uvx keeps the build isolated: installing the project itself would
+        # pull in pyaudio (portaudio headers) and other heavy runtime deps.
+        run: |
+          uvx --with mkdocs-material mkdocs build
+
+      - name: Publish to the pages branch
+        # Codeberg pages serve the *root* of the pages branch. The doc
+        # sources now live in main: the branch is fully overwritten with
+        # the fresh build so no stale page lingers.
+        run: |
+          find deploy -mindepth 1 -maxdepth 1 -not -name '.git' -exec rm -rf {} +
+          cp -r site/* deploy/
+          cd deploy
+          git config user.name "forgejo-action[bot]"
+          git config user.email "MalcolmMielle@noreply.codeberg.org"
+          git add -A
+          git commit --allow-empty \
+            -m "Auto-commit by Action #$FORGEJO_RUN_NUMBER" \
+            -m "Build from $FORGEJO_SHA"
+          # The checkout action leaves the clone on a detached HEAD: push
+          # the commit to the pages branch explicitly.
+          git push origin HEAD:pages

@@ -13,12 +13,22 @@ jobs:
     container:
       image: ghcr.io/catthehacker/ubuntu:act-latest
     steps:
+      - uses: https://code.forgejo.org/actions/setup-node@v4
+        with:
+          node-version: 24
+
       - uses: https://code.forgejo.org/actions/checkout@v4
         with:
           fetch-depth: 1
 
       - name: Install uv
-        run: pip install uv
+        uses: https://github.com/astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          prune-cache: false
+          cache-dependency-glob: "uv.lock"
+          github-token: ${{ secrets.GITHUBAUTH }}
+
       - name: Ruff check
         run: uvx ruff check .
 

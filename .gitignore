@@ -6,9 +6,16 @@ client_secrets.json
 /exported.txt
 /*.snap
 /config.json
+/parameters.json
+/device_uid
+/site/
 
 __pycache__/
 
 store/*
+
+# generated test artifacts
+/tests/data/recording.db
+/tests/data/config*.json
 
 _version.py
