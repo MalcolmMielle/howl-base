@@ -2,18 +2,34 @@
 
 from __future__ import annotations
 
+# ruff: noqa: E402
+
+if __package__ in (None, ""):
+    # Direct file run (`python bark_monitor_cloud/main.py`): without
+    # package context `bark_monitor_cloud` is not importable, so the
+    # imports below would die with a cryptic ModuleNotFoundError.
+    # Give the real answer instead.
+    raise SystemExit(
+        "This is a package; run the server with one of:\n"
+        "  python -m bark_monitor_cloud          (dev: 127.0.0.1:8000)\n"
+        "  python -m bark_monitor_cloud 0.0.0.0 8080\n"
+        "  uvicorn bark_monitor_cloud.main:app --port 8000\n"
+        "Dashboard UI: see cloud/dashboard/README.md"
+    )
+
 from fastapi import FastAPI
 
-from .auth_router import router as auth_router
-from .dashboard_router import router as dashboard_router
-from .db import init_db
-from .devices_router import router as devices_router
-from .ingest_router import router as ingest_router
+from bark_monitor_cloud.auth_router import router as auth_router
+from bark_monitor_cloud.dashboard_router import router as dashboard_router
+from bark_monitor_cloud.dashboard_static import mount_dashboard
+from bark_monitor_cloud.db import init_db
+from bark_monitor_cloud.devices_router import router as devices_router
+from bark_monitor_cloud.ingest_router import router as ingest_router
 
 
 def create_app(db_path: str | None = None) -> FastAPI:
     """Build the app. `db_path` overrides the setting (tests)."""
-    from .config import get_settings
+    from bark_monitor_cloud.config import get_settings
 
     settings = get_settings()
     app = FastAPI(
@@ -32,7 +48,17 @@ def create_app(db_path: str | None = None) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    # Dashboard last: its SPA catch-all must not shadow any API route.
+    mount_dashboard(app)
+
     return app
 
 
 app = create_app()
+
+
+if __name__ == "__main__" and __package__:
+    # `python -m bark_monitor_cloud.main`: same runner as the package.
+    from bark_monitor_cloud.__main__ import main
+
+    main()

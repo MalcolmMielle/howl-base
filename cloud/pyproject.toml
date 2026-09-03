@@ -10,7 +10,7 @@ dependencies = [
   "fastapi>=0.115.12",
   "uvicorn[standard]>=0.34.3",
   "bark-events",
-  "pydantic>=2.0",
+  "pydantic[email]>=2.0",
   "pydantic-settings>=2.0",
   "python-multipart>=0.0.20",
   "httpx>=0.28.0",
@@ -22,7 +22,7 @@ dependencies = [
 bark-events = { workspace = true }
 
 [dependency-groups]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "aiosmtpd>=1.4"]
 
 [tool.ruff]
 line-length = 88

@@ -21,8 +21,8 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from . import chain
-from .deps import get_current_device, get_db
+from bark_monitor_cloud import chain
+from bark_monitor_cloud.deps import get_current_device, get_db
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
 

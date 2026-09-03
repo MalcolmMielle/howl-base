@@ -1,0 +1,50 @@
+"""Serve the built React dashboard from the FastAPI app.
+
+The dashboard (Vite build output in ``cloud/dashboard/dist``) is served
+at the site root, with an SPA fallback so client-side hash routes and
+hard loads both work. The dist folder is *not* checked in: CI builds it
+(``npm ci && npm run build``); without it (API-only dev, tests) the app
+mounts nothing and every path stays a 404 — the same behaviour as before
+the dashboard existed.
+
+API routes are unaffected: routers are registered before this mount, so
+they always match first.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+DASHBOARD_DIR = Path(__file__).resolve().parents[1] / "dashboard" / "dist"
+
+
+def mount_dashboard(app: FastAPI) -> bool:
+    """Mount the built dashboard if it exists. Returns whether it did.
+
+    Call after all API routers are registered: anything not matched by
+    the API falls through to the static SPA files.
+    """
+    if not (DASHBOARD_DIR / "index.html").is_file():
+        return False
+
+    app.mount(
+        "/assets",
+        StaticFiles(directory=DASHBOARD_DIR / "assets"),
+        name="dashboard-assets",
+    )
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa(full_path: str) -> FileResponse:
+        """SPA fallback: known files served as-is, everything else
+        gets the app shell (hash routes like /#/today resolve client
+        side, and a hard load of any path lands in the app)."""
+        candidate = DASHBOARD_DIR / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(DASHBOARD_DIR / "index.html")
+
+    return True

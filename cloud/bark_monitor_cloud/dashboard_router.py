@@ -14,16 +14,13 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from . import chain
-
-from .deps import get_current_user, get_db
+from bark_monitor_cloud import chain
+from bark_monitor_cloud.deps import get_current_user, get_db
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
 
-def _own_device(
-    connection: Any, user_id: int, device_id: int
-) -> dict[str, Any]:
+def _own_device(connection: Any, user_id: int, device_id: int) -> dict[str, Any]:
     row = connection.execute(
         "SELECT * FROM devices WHERE id = ? AND user_id = ?",
         (device_id, user_id),
@@ -52,6 +49,8 @@ def days(
 ) -> dict[str, int]:
     _own_device(connection, user["id"], device_id)
     return _bark_days(connection, device_id)
+
+
 @router.get("/activities")
 def activities(
     device_id: int,

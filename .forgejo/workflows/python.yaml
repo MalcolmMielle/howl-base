@@ -40,3 +40,15 @@ jobs:
         run: uv sync --all-extras --dev
       - name: Run tests
         run: uv run python -m unittest discover tests
+
+      - name: Run cloud tests
+        run: uv run --package bark-monitor-cloud pytest cloud/tests/ -q
+
+      - name: Build dashboard
+        run: |
+          cd cloud/dashboard
+          npm ci
+          npm run build
+
+      - name: Run bark-events tests
+        run: uv run --package bark-events python -m unittest discover bark_events/tests

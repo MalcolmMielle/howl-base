@@ -17,11 +17,13 @@ class Settings(BaseSettings):
     pairing_code_ttl_minutes: int = 60
     # 0 disables the free-tier retention pruner (dev default).
     free_tier_retention_days: int = 0
+    # SMTP relay for magic links; empty = print to log (dev).
+    smtp_url: str = ""
+    smtp_from: str = "bark monitor <noreply@bark-monitor.cloud>"
     # Base URL for links in emails; empty keeps the request host.
     base_url: str = ""
     # Sent when the app runs behind a reverse proxy (Fly/Railway).
     forwarded_allow_ips: str = ""
-
     model_config = {"env_prefix": "BARK_CLOUD_"}
 
 

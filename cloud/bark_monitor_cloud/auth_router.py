@@ -1,18 +1,20 @@
 """Magic-link email authentication: passwordless, GDPR-minimal.
 
-Flow: POST /auth/magic {email} creates a single-use token and
-"emails" it (console log in dev; SMTP adapter in production).
+Flow: POST /auth/magic {email} creates a single-use token and delivers
+it (SMTP when BARK_CLOUD_SMTP_URL is set, server log otherwise).
 GET /auth/verify?token=... consumes it and returns a session JWT.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr
 
-from . import security
-from .db import from_iso, iso, utcnow
-from .deps import get_db
+from bark_monitor_cloud import security
+from bark_monitor_cloud.config import get_settings
+from bark_monitor_cloud.db import from_iso, iso, utcnow
+from bark_monitor_cloud.deps import get_db
+from bark_monitor_cloud.email import send_magic_link_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -26,21 +28,28 @@ class TokenResponse(BaseModel):
     email: str
 
 
-def send_magic_link_email(email: str, link: str) -> None:
-    """Deliver the magic link.
+def _link_base(request: Request) -> str:
+    """Origin the link points at: settings override, else the request's.
 
-    Dev: printed to the log. Production: the SMTP/ZeptoMail adapter
-    plugs in here (Phase 2e); the rest of the flow is unchanged.
+    The dashboard (SPA) consumes the token at ``/#/verify?token=…``;
+    the API route would return raw JSON and burn the single-use token.
+    Behind a proxy keep ``BARK_CLOUD_BASE_URL`` in sync with what
+    users see.
     """
-    print(f"[magic-link] {email}: {link}")  # noqa: T201
+    configured = get_settings().base_url
+    if configured:
+        return configured.rstrip("/")
+    return str(request.base_url).rstrip("/")
 
 
 @router.post("/magic", status_code=201)
 def request_magic_link(
     body: MagicLinkRequest,
+    request: Request,
     connection=Depends(get_db),
 ) -> dict[str, str]:
     token = security.new_magic_link_token()
+    link = f"{_link_base(request)}/#/verify?token={token}"
     expires = security.magic_link_expiry()
     connection.execute(
         "DELETE FROM magic_links WHERE email = ?",
@@ -52,8 +61,8 @@ def request_magic_link(
         (token, body.email.lower(), iso(utcnow()), expires),
     )
     connection.commit()
-    send_magic_link_email(body.email.lower(), f"/auth/verify?token={token}")
-    return {"status": "sent"}
+    delivery = send_magic_link_email(body.email.lower(), link)
+    return {"status": "sent", "delivery": delivery}
 
 
 @router.get("/verify", response_model=TokenResponse)
@@ -65,28 +74,28 @@ def verify_magic_link(
         "SELECT * FROM magic_links WHERE token = ?", (token,)
     ).fetchone()
     if row is None:
-        raise HTTPException(status_code=404, detail="unknown token")
-    if from_iso(row["expires_at"]) < utcnow():
-        connection.execute("DELETE FROM magic_links WHERE token = ?", (token,))
-        connection.commit()
-        raise HTTPException(status_code=410, detail="token expired")
+        raise HTTPException(status_code=404, detail="unknown or used link")
+    from datetime import datetime, timezone
 
+    now = datetime.now(tz=timezone.utc)
+    if from_iso(row["expires_at"]) < now:
+        raise HTTPException(status_code=410, detail="link expired")
     email = row["email"]
+
     connection.execute("DELETE FROM magic_links WHERE token = ?", (token,))
-    user = connection.execute(
+    user_row = connection.execute(
         "SELECT * FROM users WHERE email = ?", (email,)
     ).fetchone()
-    if user is None:
+    if user_row is None:
         connection.execute(
-            "INSERT INTO users (email, tier, created_at) VALUES (?, 'free', ?)",
+            "INSERT INTO users (email, created_at) VALUES (?, ?)",
             (email, iso(utcnow())),
         )
-        user = connection.execute(
+        user_row = connection.execute(
             "SELECT * FROM users WHERE email = ?", (email,)
         ).fetchone()
     connection.commit()
-
     return TokenResponse(
-        token=security.create_session_token(int(user["id"]), user["email"]),
-        email=user["email"],
+        token=security.create_session_token(user_row["id"], email),
+        email=email,
     )

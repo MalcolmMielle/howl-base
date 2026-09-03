@@ -47,4 +47,6 @@ All methods should be type hinted and return types should always be present even
 
 Documentation lives in `docs/` (mkdocs) and is published from the main branch by CI; see [docs](https://malcolmmielle.codeberg.page/bark_monitor/@pages/).
 
+The hosted cloud lives in `cloud/` (FastAPI API + React dashboard,
+self-hostable): see [docs](https://malcolmmielle.codeberg.page/bark_monitor/@pages/cloud/) and `cloud/dashboard/README.md`.
 If possible, submit unit tests and a picture of your dog with your PR (I also accept cat pictures as payments).

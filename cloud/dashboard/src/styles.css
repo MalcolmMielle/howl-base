@@ -1,0 +1,420 @@
+:root {
+  --orange: #e65100;
+  --orange-soft: #fbe9e7;
+  --ink: #26221e;
+  --muted: #6f655c;
+  --card: #ffffff;
+  --bg: #faf7f4;
+  --danger: #b3261e;
+  --ok: #1b5e20;
+  --radius: 12px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+a {
+  color: var(--orange);
+}
+
+code {
+  background: #f1ece7;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+
+pre {
+  background: #f1ece7;
+  padding: 0.75em 1em;
+  border-radius: var(--radius);
+  overflow-x: auto;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+}
+
+/* Shell layout ------------------------------------------------------- */
+
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--card);
+  border-bottom: 1px solid #eee5dc;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.1rem;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.nav-link {
+  text-decoration: none;
+  color: var(--muted);
+  padding: 0.35rem 0.6rem;
+  border-radius: 999px;
+}
+
+.nav-link.active,
+.nav-link:hover {
+  color: var(--orange);
+  background: var(--orange-soft);
+}
+
+.content {
+  flex: 1;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+
+.footer {
+  padding: 1rem 1.25rem 2rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* Cards -------------------------------------------------------------- */
+
+.card {
+  background: var(--card);
+  border: 1px solid #eee5dc;
+  border-radius: var(--radius);
+  padding: 1.25rem;
+}
+
+h2 {
+  margin-top: 0;
+}
+
+/* Landing ------------------------------------------------------------ */
+
+.hero h1 {
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  margin-bottom: 0.5rem;
+}
+
+.hero p {
+  max-width: 46rem;
+}
+
+.steps {
+  padding-left: 1.25rem;
+}
+
+.steps li {
+  margin-bottom: 0.75rem;
+}
+
+.signin {
+  margin: 1.5rem 0;
+  max-width: 30rem;
+}
+
+.features {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  margin-top: 1.5rem;
+}
+
+/* Forms -------------------------------------------------------------- */
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+input[type="email"],
+input[type="text"] {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #d8cfc5;
+  border-radius: 8px;
+  font-size: 1rem;
+  margin-bottom: 0.75rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+button {
+  background: var(--orange);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.6rem 1.1rem;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+button.subtle {
+  background: none;
+  color: var(--muted);
+  border: 1px solid #d8cfc5;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+button.danger {
+  background: var(--danger);
+}
+
+button.danger.subtle {
+  background: none;
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* Today view --------------------------------------------------------- */
+
+.stat-cards {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  margin: 1rem 0 1.5rem;
+}
+
+.stat-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--ink);
+}
+
+.stat-value.small {
+  font-size: 1rem;
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
+.stat-label {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.activity-feed {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.activity-feed li {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #f1ece7;
+}
+
+.activity-time {
+  font-family: ui-monospace, monospace;
+  color: var(--muted);
+  font-size: 0.85rem;
+  min-width: 5rem;
+}
+
+.activity-label {
+  flex: 1;
+}
+
+.activity-seconds {
+  color: var(--orange);
+  font-weight: 600;
+}
+
+.device-picker {
+  margin-bottom: 1rem;
+  max-width: 16rem;
+}
+
+/* History ------------------------------------------------------------ */
+
+.range-picker {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.range-btn {
+  background: none;
+  border: 1px solid #d8cfc5;
+  color: var(--muted);
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+}
+
+.range-btn.active {
+  background: var(--orange-soft);
+  color: var(--orange);
+  border-color: var(--orange);
+}
+
+.chart {
+  padding: 0.5rem;
+}
+
+.chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.bar {
+  fill: var(--orange);
+  rx: 2;
+}
+
+.bar-day {
+  font-size: 9px;
+  fill: var(--muted);
+  text-anchor: middle;
+}
+
+.chart-summary {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-top: 0.5rem;
+}
+
+/* Devices ------------------------------------------------------------ */
+
+.device-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.device.selected {
+  border-color: var(--orange);
+}
+
+.device-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.device-head h3 {
+  margin: 0;
+}
+
+.badge {
+  font-size: 0.75rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.badge.pairing {
+  background: #fff3cd;
+  color: #7a5c00;
+}
+
+.badge.ok {
+  background: #e6f4ea;
+  color: var(--ok);
+}
+
+.pairing pre {
+  margin: 0.5rem 0;
+}
+
+.consent {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed #e0d6cb;
+}
+
+.switch {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-weight: 400;
+}
+
+.switch input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--orange);
+}
+
+.fine {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.new-device {
+  margin-top: 1.5rem;
+  max-width: 30rem;
+}
+
+.confirm {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+}
+
+.confirm button {
+  margin: 0.25rem 0.5rem 0.25rem 0;
+}
+
+.verify {
+  max-width: 30rem;
+  margin: 2rem auto;
+}

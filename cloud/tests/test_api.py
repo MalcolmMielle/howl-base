@@ -152,6 +152,52 @@ class TestDevices:
         )
         assert response.status_code == 404
 
+    def test_audio_consent_toggle(self, client: TestClient) -> None:
+        """Consent is off by default, grants and withdraws cleanly.
+
+        Regression test: the UPDATE had its SQL string, values tuple and
+        device_id passed as three separate execute() arguments, so every
+        toggle crashed the endpoint with a 500.
+        """
+        pair = _pair(client)
+        device_id = pair["device"]["id"]
+        headers = pair["headers"]
+
+        devices = client.get("/devices", headers=headers).json()
+        assert devices[0]["audio_consent"] is False
+
+        grant = client.post(
+            f"/devices/{device_id}/audio-consent",
+            params={"granted": True},
+            headers=headers,
+        )
+        assert grant.status_code == 200
+        assert grant.json() == {"audio_consent": True}
+        assert client.get("/devices", headers=headers).json()[0][
+            "audio_consent"
+        ] is True
+
+        withdraw = client.post(
+            f"/devices/{device_id}/audio-consent",
+            params={"granted": False},
+            headers=headers,
+        )
+        assert withdraw.status_code == 200
+        assert withdraw.json() == {"audio_consent": False}
+        assert client.get("/devices", headers=headers).json()[0][
+            "audio_consent"
+        ] is False
+
+    def test_audio_consent_requires_ownership(self, client: TestClient) -> None:
+        pair = _pair(client, "owner@example.com")
+        other = _auth_headers(client, "intruder@example.com")
+        response = client.post(
+            f"/devices/{pair['device']['id']}/audio-consent",
+            params={"granted": True},
+            headers=other,
+        )
+        assert response.status_code == 404
+
 
 class TestIngest:
     def test_push_and_ack(self, client: TestClient) -> None:

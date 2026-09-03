@@ -18,4 +18,9 @@ store/*
 /tests/data/recording.db
 /tests/data/config*.json
 
+# dashboard build output (CI builds it; never checked in)
+/cloud/dashboard/dist/
+
 _version.py
+**/node_modules/**
+bark_monitor_cloud.db

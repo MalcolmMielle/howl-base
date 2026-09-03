@@ -10,12 +10,23 @@ from typing import Any
 
 import jwt
 
-from .config import get_settings
-from .db import iso, utcnow
+from bark_monitor_cloud.config import get_settings
+from bark_monitor_cloud.db import iso, utcnow
+
+# Ephemeral fallback when BARK_CLOUD_SECRET_KEY is unset (dev only).
+# Generated ONCE per process: a per-call random secret would sign and
+# verify with different keys, breaking every session immediately.
+_EPHEMERAL_SECRET: str | None = None
 
 
 def _secret() -> str:
-    return get_settings().secret_key or secrets.token_hex(32)
+    global _EPHEMERAL_SECRET
+    configured = get_settings().secret_key
+    if configured:
+        return configured
+    if _EPHEMERAL_SECRET is None:
+        _EPHEMERAL_SECRET = secrets.token_hex(32)
+    return _EPHEMERAL_SECRET
 
 
 def create_session_token(user_id: int, email: str, ttl_minutes: int = 24 * 60) -> str:

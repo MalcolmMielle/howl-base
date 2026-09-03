@@ -16,9 +16,9 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
-from . import security
-from .db import iso, utcnow
-from .deps import get_current_user, get_db
+from bark_monitor_cloud import security
+from bark_monitor_cloud.db import iso, utcnow
+from bark_monitor_cloud.deps import get_current_user, get_db
 
 router = APIRouter(prefix="/devices", tags=["devices"])
 
@@ -161,8 +161,8 @@ def set_audio_consent(
             int(granted),
             iso(utcnow()) if granted else None,
             None if granted else iso(utcnow()),
+            device_id,
         ),
-        (device_id,),
     )
     connection.commit()
     return {"audio_consent": granted}

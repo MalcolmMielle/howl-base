@@ -1,0 +1,191 @@
+import { useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import {
+  createDevice,
+  deleteDevice,
+  setAudioConsent,
+  type DeviceOut,
+} from "./api";
+
+interface DevicesProps {
+  devices: DeviceOut[];
+  onChanged: () => void;
+  selectedId: number | null;
+  onSelect: (id: number) => void;
+}
+
+export function Devices({
+  devices,
+  onChanged,
+  selectedId,
+  onSelect,
+}: DevicesProps): ReactNode {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+
+  const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const device = await createDevice(name);
+      setName("");
+      onChanged();
+      onSelect(device.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create device");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleConsent = async (device: DeviceOut): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await setAudioConsent(device.id, !device.audio_consent);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update consent");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (id: number): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteDevice(id);
+      setConfirmDelete(null);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete device");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="view">
+      <h2>Devices</h2>
+      {error !== null && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {devices.length === 0 ? (
+        <div className="card">
+          <h3>No devices yet</h3>
+          <p>
+            Create one, then pair it from the device with{" "}
+            <code>bark-monitor-cloud-pair</code>.
+          </p>
+        </div>
+      ) : (
+        <ul className="device-list">
+          {devices.map((device) => (
+            <li
+              key={device.id}
+              className={device.id === selectedId ? "card device selected" : "card device"}
+            >
+              <div className="device-head">
+                <h3>{device.name}</h3>
+                {device.pairing_code !== null && (
+                  <span className="badge pairing">awaiting pairing</span>
+                )}
+              </div>
+
+              {device.pairing_code !== null ? (
+                <div className="pairing">
+                  <p>
+                    Pair this device by running, on the device:
+                  </p>
+                  <pre>
+                    <code>
+                      bark-monitor-cloud-pair \{"\n"}  --pairing-code{" "}
+                      {device.pairing_code}
+                    </code>
+                  </pre>
+                  <p className="fine">
+                    The code works once and expires in 60 minutes.
+                  </p>
+                </div>
+              ) : (
+                <p className="fine ok">
+                  Paired ✓ — mirroring events.{" "}
+                  {device.id === selectedId && "This is the selected device."}
+                </p>
+              )}
+
+              <div className="consent">
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={device.audio_consent}
+                    onChange={() => toggleConsent(device)}
+                    disabled={busy}
+                    aria-label={`Audio upload consent for ${device.name}`}
+                  />
+                  <span>Upload audio recordings</span>
+                </label>
+                <p className="fine">
+                  Off by default: audio stays on the device. Turning this on
+                  lets the cloud store recordings for this device; turning it
+                  off deletes all stored audio.
+                </p>
+              </div>
+
+              {confirmDelete === device.id ? (
+                <div className="confirm">
+                  <p>
+                    Delete <strong>{device.name}</strong> and all its mirrored
+                    events? This cannot be undone.
+                  </p>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => remove(device.id)}
+                    disabled={busy}
+                  >
+                    Yes, delete everything
+                  </button>
+                  <button type="button" onClick={() => setConfirmDelete(null)}>
+                    Keep it
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="danger subtle"
+                  onClick={() => setConfirmDelete(device.id)}
+                >
+                  Delete device…
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form className="card new-device" onSubmit={submit}>
+        <h3>Add a device</h3>
+        <label htmlFor="device-name">Name</label>
+        <input
+          id="device-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Living room Pi"
+          required
+          maxLength={64}
+        />
+        <button type="submit" disabled={busy || name.trim() === ""}>
+          {busy ? "…" : "Create device"}
+        </button>
+      </form>
+    </div>
+  );
+}

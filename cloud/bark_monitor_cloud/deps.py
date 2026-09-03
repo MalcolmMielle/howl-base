@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import HTTPException, Request
 
-from . import security
+from bark_monitor_cloud import security
 
 
 def get_db(request: Request) -> sqlite3.Connection:
