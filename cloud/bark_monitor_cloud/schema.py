@@ -15,6 +15,7 @@ Version log:
 - v2 (2c): tier-aware users (``mollie_customer_id`` for the billing
   provider), free-tier ``chain_anchor_hash`` retention bookkeeping,
   subscriptions, payments, audio_objects.
+- v3 (2d): device location label - its named place (Backyard, Nursery).
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ import sqlite3
 
 from bark_events import EVENTS_TABLE_TENANT
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # v1: the original 2a/2b schema, kept verbatim so migration of a v1
 # database is "apply nothing, stamp version 1" and fresh databases
@@ -108,11 +109,20 @@ CREATE TABLE IF NOT EXISTS audio_objects (
 );
 """
 
+SCHEMA_V3 = """
+ALTER TABLE devices ADD COLUMN location TEXT;
+"""
+
+
 MIGRATIONS: dict[int, str] = {
     # 1 -> 2: run the v2 DDL. Safe on a v1 database (all steps are
     # ADD COLUMN / IF NOT EXISTS); a fresh database also passes through
     # here after SCHEMA_V1 was applied.
     1: SCHEMA_V2,
+    # 2 -> 3: add the device location column. Safe on an existing v2
+    # database (plain ADD COLUMN); a fresh database passes through here
+    # after SCHEMA_V1/V2 already created the devices table.
+    2: SCHEMA_V3,
 }
 
 

@@ -135,6 +135,42 @@ class TestDevices:
         assert len(devices) == 1
         assert devices[0]["name"] == "Living room"
 
+    def test_create_with_location_and_audio(self, client: TestClient) -> None:
+        headers = _auth_headers(client, "owner@example.com")
+        created = client.post(
+            "/devices",
+            json={
+                "name": "Front porch",
+                "location": "Entrance",
+                "record_audio": True,
+            },
+            headers=headers,
+        )
+        assert created.status_code == 201
+        device = created.json()
+        # location is stored and round-trips through the list endpoint.
+        assert device["location"] == "Entrance"
+        # record_audio seeds the device audio consent on creation.
+        assert device["audio_consent"] is True
+        listed = client.get("/devices", headers=headers).json()
+        by_name = {d["name"]: d for d in listed}
+        assert by_name["Front porch"]["location"] == "Entrance"
+        assert by_name["Front porch"]["audio_consent"] is True
+
+    def test_create_defaults_no_audio_and_blank_location(
+        self, client: TestClient
+    ) -> None:
+        headers = _auth_headers(client, "owner2@example.com")
+        created = client.post(
+            "/devices",
+            json={"name": "Garage Pi"},
+            headers=headers,
+        )
+        assert created.status_code == 201
+        device = created.json()
+        assert device["location"] == ""
+        assert device["audio_consent"] is False
+
     def test_pair_binds_device_uid(self, client: TestClient) -> None:
         pair = _pair(client)
         # The one-time pairing code is consumed.

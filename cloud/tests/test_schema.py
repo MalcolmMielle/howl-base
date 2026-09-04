@@ -71,6 +71,19 @@ class TestFreshDatabase:
         assert first == second == SCHEMA_VERSION
 
 
+    def test_devices_has_location_column(self, tmp_path: Path) -> None:
+        # v3 (2d) adds a location column to the devices table.
+        connection = _connect(tmp_path / "fresh.db")
+        apply_schema(connection)
+        cols = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(devices)"
+            ).fetchall()
+        }
+        assert "location" in cols
+
+
 class TestLegacyUpgrade:
     def test_pre_versioning_db_migrated_with_data(
         self, tmp_path: Path
@@ -153,6 +166,7 @@ class TestLegacyUpgrade:
             DROP TABLE payments;
             DROP TABLE audio_objects;
             ALTER TABLE users DROP COLUMN mollie_customer_id;
+            ALTER TABLE devices DROP COLUMN location;
             UPDATE schema_info SET value = '1' WHERE key = 'version';
             """
         )

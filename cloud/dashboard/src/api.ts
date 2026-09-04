@@ -15,6 +15,7 @@ export interface DeviceOut {
   pairing_code: string | null;
   acked_event_id: number;
   audio_consent: boolean;
+  location: string;
 }
 
 export type DeviceIds = number[];
@@ -133,11 +134,15 @@ export const verifyMagicLink = (token: string): Promise<SessionToken> =>
 
 export const listDevices = (): Promise<DeviceOut[]> => request("/devices");
 
-export const createDevice = (name: string): Promise<DeviceOut> =>
+export const createDevice = (
+  name: string,
+  recordAudio = false,
+  location = ""
+): Promise<DeviceOut> =>
   request<DeviceOut>("/devices", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, record_audio: recordAudio, location }),
   });
 
 export const deleteDevice = (id: number): Promise<void> =>

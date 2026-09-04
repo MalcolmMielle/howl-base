@@ -29,6 +29,11 @@ router = APIRouter(prefix="/devices", tags=["devices"])
 
 class DeviceCreate(BaseModel):
     name: str
+    # Optional per-device preferences at creation:
+    # - location is a free-form place label (e.g. Backyard).
+    # - record_audio seeds the device audio consent (off by default).
+    location: str = ""
+    record_audio: bool = False
 
 
 class DeviceOut(BaseModel):
@@ -37,6 +42,7 @@ class DeviceOut(BaseModel):
     pairing_code: str | None
     acked_event_id: int
     audio_consent: bool
+    location: str
 
 
 class PairRequest(BaseModel):
@@ -62,6 +68,7 @@ def _device_out(connection: Any, device_id: int) -> DeviceOut:
         pairing_code=device["pairing_code"],
         acked_event_id=device["acked_event_id"],
         audio_consent=bool(consent["audio_consent"]) if consent else False,
+        location=device["location"] or ""
     )
 
 
@@ -96,19 +103,20 @@ def create_device(
         )
     device = connection.execute(
         "INSERT INTO devices (user_id, name, device_token, pairing_code,"
-        " created_at) VALUES (?, ?, ?, ?, ?)",
+        " created_at, location) VALUES (?, ?, ?, ?, ?, ?)",
         (
             user["id"],
             body.name,
             security.new_device_token(),
             security.new_pairing_code(),
             iso(utcnow()),
+            body.location,
         ),
     )
     device_id = device.lastrowid
     connection.execute(
-        "INSERT INTO consents (device_id, audio_consent) VALUES (?, 0)",
-        (device_id,),
+        "INSERT INTO consents (device_id, audio_consent) VALUES (?, ?)",
+        (device_id, 1 if body.record_audio else 0),
     )
     connection.commit()
     return _device_out(connection, int(device_id))

@@ -134,13 +134,25 @@ export function Devices({
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  const [location, setLocation] = useState("");
+  const [recordAudio, setRecordAudio] = useState(false);
+  useEffect(() => {
+    if (!showAdd) return;
+    // Escape closes the popup.
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") setShowAdd(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showAdd]);
+
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const device = await createDevice(name);
+      const device = await createDevice(name, recordAudio, location);
       setShowAdd(false);
       onChanged();
       onCreated(device.id);
@@ -185,38 +197,80 @@ export function Devices({
         <button
           type="button"
           className="primary add-device-btn"
-          onClick={() => {
-            setShowAdd((s) => !s);
-          }}
+          onClick={() => setShowAdd(true)}
         >
-          {showAdd ? "Close" : "+ Add device"}
+          + Add device
         </button>
       </div>
 
       <BillingCard onChanged={onChanged} />
 
       {showAdd && (
-        <form className="card new-device" onSubmit={submit}>
-          <label htmlFor="device-name">Name</label>
-          <input
-            id="device-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Living room Pi"
-            required
-            maxLength={64}
-            autoFocus
-          />
-          <button type="submit" disabled={busy || name.trim() === ""}>
-            {busy ? "…" : "Create device"}
-          </button>
-        </form>
-      )}
+        <div className="modal-overlay" onClick={() => setShowAdd(false)}>
+          <div
+            className="modal card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="new-device-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 id="new-device-title">Add device</h2>
+            <form onSubmit={submit}>
+              <label htmlFor="device-name">Name</label>
+              <input
+                id="device-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Living room Pi"
+                required
+                maxLength={64}
+                autoFocus
+              />
 
-      {error !== null && (
-        <p className="error" role="alert">
-          {error}
-        </p>
+              <label htmlFor="device-location">Location</label>
+              <input
+                id="device-location"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="Backyard, Nursery, Office…"
+                maxLength={64}
+              />
+
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={recordAudio}
+                  onChange={(e) => setRecordAudio(e.target.checked)}
+                />
+                <span>Record audio</span>
+              </label>
+              <p className="fine">
+                On means this device uploads audio recordings to the cloud.
+                It can be changed later, per device.
+              </p>
+
+              {error !== null && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+
+              <div className="modal-actions">
+                <button type="submit" disabled={busy || name.trim() === ""}>
+                  {busy ? "…" : "Create device"}
+                </button>
+                <button
+                  type="button"
+                  className="subtle"
+                  disabled={busy}
+                  onClick={() => setShowAdd(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {devices.length === 0 ? (
