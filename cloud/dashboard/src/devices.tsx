@@ -10,20 +10,21 @@ import {
 interface DevicesProps {
   devices: DeviceOut[];
   onChanged: () => void;
-  selectedId: number | null;
-  onSelect: (id: number) => void;
+  selectedIds: number[];
+  onCreated: (id: number) => void;
 }
 
 export function Devices({
   devices,
   onChanged,
-  selectedId,
-  onSelect,
+  selectedIds,
+  onCreated,
 }: DevicesProps): ReactNode {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -31,9 +32,9 @@ export function Devices({
     setError(null);
     try {
       const device = await createDevice(name);
-      setName("");
+      setShowAdd(false);
       onChanged();
-      onSelect(device.id);
+      onCreated(device.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create device");
     } finally {
@@ -70,7 +71,37 @@ export function Devices({
 
   return (
     <div className="view">
-      <h2>Devices</h2>
+      <div className="view-head">
+        <h2>Devices</h2>
+        <button
+          type="button"
+          className="primary add-device-btn"
+          onClick={() => {
+            setShowAdd((s) => !s);
+          }}
+        >
+          {showAdd ? "Close" : "+ Add device"}
+        </button>
+      </div>
+
+      {showAdd && (
+        <form className="card new-device" onSubmit={submit}>
+          <label htmlFor="device-name">Name</label>
+          <input
+            id="device-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Living room Pi"
+            required
+            maxLength={64}
+            autoFocus
+          />
+          <button type="submit" disabled={busy || name.trim() === ""}>
+            {busy ? "…" : "Create device"}
+          </button>
+        </form>
+      )}
+
       {error !== null && (
         <p className="error" role="alert">
           {error}
@@ -90,7 +121,11 @@ export function Devices({
           {devices.map((device) => (
             <li
               key={device.id}
-              className={device.id === selectedId ? "card device selected" : "card device"}
+              className={
+                selectedIds.includes(device.id)
+                  ? "card device selected"
+                  : "card device"
+              }
             >
               <div className="device-head">
                 <h3>{device.name}</h3>
@@ -116,8 +151,8 @@ export function Devices({
                 </div>
               ) : (
                 <p className="fine ok">
-                  Paired ✓ — mirroring events.{" "}
-                  {device.id === selectedId && "This is the selected device."}
+                  Paired ✓ — mirroring events.
+                  {selectedIds.includes(device.id) && " Included in the dashboard stats."}
                 </p>
               )}
 
@@ -170,22 +205,6 @@ export function Devices({
           ))}
         </ul>
       )}
-
-      <form className="card new-device" onSubmit={submit}>
-        <h3>Add a device</h3>
-        <label htmlFor="device-name">Name</label>
-        <input
-          id="device-name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Living room Pi"
-          required
-          maxLength={64}
-        />
-        <button type="submit" disabled={busy || name.trim() === ""}>
-          {busy ? "…" : "Create device"}
-        </button>
-      </form>
     </div>
   );
 }

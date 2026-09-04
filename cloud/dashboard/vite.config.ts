@@ -12,9 +12,11 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      "/auth": "http://127.0.0.1:8000",
-      "/api": "http://127.0.0.1:8000",
-      "/devices": "http://127.0.0.1:8000",
+      // Backend port is one setting: point VITE_API_TARGET at the
+      // server you started (default 8000).
+      "/auth": process.env.VITE_API_TARGET ?? "http://127.0.0.1:8000",
+      "/api": process.env.VITE_API_TARGET ?? "http://127.0.0.1:8000",
+      "/devices": process.env.VITE_API_TARGET ?? "http://127.0.0.1:8000",
     },
   },
 });

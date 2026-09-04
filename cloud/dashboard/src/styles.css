@@ -268,8 +268,35 @@ button.danger.subtle {
 }
 
 .device-picker {
-  margin-bottom: 1rem;
-  max-width: 16rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1.25rem;
+}
+
+/* What the stats aggregate over, when not every device is selected. */
+.selection-note {
+  margin: -0.75rem 0 1.25rem;
+  color: var(--orange);
+}
+
+/* Devices view -------------------------------------------------------- */
+
+.view-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.view-head h2 {
+  margin: 0;
+}
+
+.add-device-btn {
+  font-weight: 600;
+  padding: 0.65rem 1.25rem;
 }
 
 /* History ------------------------------------------------------------ */
@@ -332,6 +359,14 @@ button.danger.subtle {
 
 .device.selected {
   border-color: var(--orange);
+  box-shadow: 0 0 0 1px var(--orange);
+}
+
+.device.selected .device-head h3::after {
+  content: " · in stats";
+  color: var(--orange);
+  font-size: 0.8rem;
+  font-weight: 500;
 }
 
 .device-head {
@@ -396,6 +431,39 @@ button.danger.subtle {
 
 .error {
   color: var(--danger);
+}
+
+.error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  color: var(--danger);
+  background: #fdeceb;
+  border: 1px solid #f3c4c1;
+  border-radius: var(--radius);
+}
+
+.error-banner button {
+  white-space: nowrap;
+  color: var(--danger);
+  background: none;
+  border: 1px solid var(--danger);
+  padding: 0.3rem 0.9rem;
+  font-size: 0.9rem;
+}
+
+.linklike {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--orange);
+  text-decoration: underline;
+  font-size: inherit;
+  cursor: pointer;
 }
 
 .new-device {

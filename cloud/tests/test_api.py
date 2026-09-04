@@ -358,3 +358,114 @@ class TestDashboard:
             headers=other_headers,
         )
         assert response.status_code == 404
+
+
+class TestMultiDevice:
+    """The dashboard aggregates over one OR many devices (device_id
+    repeated in the query); a single device_id keeps the old contract."""
+
+    def _two_devices(self, client: TestClient) -> dict:
+        """Two paired devices, each with its own 2-event chain."""
+        headers = _auth_headers(client)
+        devices = []
+        for name in ("Garden", "Living room"):
+            response = client.post(
+                "/devices", json={"name": name}, headers=headers
+            )
+            assert response.status_code == 201
+            devices.append(response.json())
+        tokens = []
+        for device in devices:
+            pair = client.post(
+                "/devices/pair",
+                json={
+                    "pairing_code": device["pairing_code"],
+                    "device_uid": f"multi-{device['id']}",
+                },
+            )
+            assert pair.status_code == 200
+            tokens.append({"Authorization": f"Bearer {pair.json()['device_token']}"})
+        # Same chain shape on both devices: 5s on 06-01, 10s on 06-02.
+        for token_headers in tokens:
+            response = client.post(
+                "/ingest/push",
+                json={"events": _make_chain(2), "last_device_event_id": 2},
+                headers=token_headers,
+            )
+            assert response.status_code == 200
+        return {
+            "headers": headers,
+            "ids": [d["id"] for d in devices],
+            "names": [d["name"] for d in devices],
+        }
+
+    def test_days_aggregate_across_devices(self, client: TestClient) -> None:
+        fixture = self._two_devices(client)
+        days = client.get(
+            "/api/days",
+            params={"device_id": fixture["ids"]},
+            headers=fixture["headers"],
+        ).json()
+        # 5+5 on the first day, 10+10 on the second: summed.
+        assert days == {"2025-06-01": 10, "2025-06-02": 20}
+
+    def test_days_single_device_unchanged(self, client: TestClient) -> None:
+        fixture = self._two_devices(client)
+        days = client.get(
+            "/api/days",
+            params={"device_id": fixture["ids"][0]},
+            headers=fixture["headers"],
+        ).json()
+        assert days == {"2025-06-01": 5, "2025-06-02": 10}
+
+    def test_integrity_aggregates(self, client: TestClient) -> None:
+        fixture = self._two_devices(client)
+        integrity = client.get(
+            "/api/integrity",
+            params={"device_id": fixture["ids"]},
+            headers=fixture["headers"],
+        ).json()
+        assert integrity["verified"] is True
+        assert integrity["event_count"] == 4  # 2 per device
+        assert integrity["head_hash"] is not None
+
+    def test_integrity_flags_any_broken_chain(self, client: TestClient) -> None:
+        """One tampered chain poisons the aggregate verdict."""
+        fixture = self._two_devices(client)
+        connection = sqlite3.connect(
+            os.environ["BARK_CLOUD_DATABASE_PATH"]
+        )
+        connection.execute(
+            "UPDATE events SET payload = ? WHERE device_id = ?",
+            (
+                canonical_payload({"seconds": 999, "day": "2025-06-01"}),
+                fixture["ids"][1],
+            ),
+        )
+        connection.commit()
+        connection.close()
+        integrity = client.get(
+            "/api/integrity",
+            params={"device_id": fixture["ids"]},
+            headers=fixture["headers"],
+        ).json()
+        assert integrity["verified"] is False
+
+    def test_unknown_device_in_list_404s(self, client: TestClient) -> None:
+        fixture = self._two_devices(client)
+        response = client.get(
+            "/api/days",
+            params={"device_id": [fixture["ids"][0], 99999]},
+            headers=fixture["headers"],
+        )
+        assert response.status_code == 404
+
+    def test_cross_user_isolation_in_list(self, client: TestClient) -> None:
+        fixture = self._two_devices(client)
+        other_headers = _auth_headers(client, "other@example.com")
+        response = client.get(
+            "/api/days",
+            params={"device_id": fixture["ids"]},
+            headers=other_headers,
+        )
+        assert response.status_code == 404

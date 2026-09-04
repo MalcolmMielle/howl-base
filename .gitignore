@@ -24,3 +24,6 @@ store/*
 _version.py
 **/node_modules/**
 bark_monitor_cloud.db
+bark_monitor_cloud.db-shm
+bark_monitor_cloud.db-wal
+cloud/bark_monitor_cloud.db*

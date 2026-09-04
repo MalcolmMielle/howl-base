@@ -16,11 +16,7 @@ DEFAULT_HOST = "127.0.0.1"
 
 def main() -> None:
     host = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_HOST
-    port = int(
-        sys.argv[2]
-        if len(sys.argv) > 2
-        else os.environ.get("PORT", "8000")
-    )
+    port = int(sys.argv[2] if len(sys.argv) > 2 else os.environ.get("PORT", "8000"))
 
     # Import late so --help-style misuse does not touch the DB.
     from bark_monitor_cloud.config import get_settings

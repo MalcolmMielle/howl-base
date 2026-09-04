@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { days, integrity, type DeviceOut, type Integrity } from "./api";
+import { DevicePicker } from "./device_picker";
 
 interface HistoryProps {
-  devices: DeviceOut[];
-  selectedId: number | null;
-  onSelect: (id: number) => void;
+  devices: DeviceOut[] | null;
+  selectedIds: number[];
+  onChange: (ids: number[]) => void;
 }
-
 
 /** Build the trailing N day keys ending today (device-local format). */
 function trailingDays(n: number): string[] {
@@ -30,30 +30,39 @@ function formatMinutes(seconds: number): string {
   return `${m}m${s > 0 ? ` ${s}s` : ""}`;
 }
 
-export function History({ devices, selectedId, onSelect }: HistoryProps): ReactNode {
+export function History({ devices, selectedIds, onChange }: HistoryProps): ReactNode {
   const [dayTotals, setDayTotals] = useState<Record<string, number> | null>(null);
   const [chain, setChain] = useState<Integrity | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [range, setRange] = useState(7);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const selectionKey = useMemo(
+    () => [...selectedIds].sort((a, b) => a - b).join(","),
+    [selectedIds]
+  );
 
   useEffect(() => {
-    if (selectedId === null) {
+    if (selectedIds.length === 0) {
       return;
     }
+    const ids = selectionKey.split(",").map(Number);
     setError(null);
     setDayTotals(null);
     setChain(null);
-    Promise.all([days(selectedId), integrity(selectedId)])
-      .then(
-        ([d, i]: [Record<string, number>, Integrity]) => {
-          setDayTotals(d);
-          setChain(i);
-        }
-      )
+    Promise.all([days(ids), integrity(ids)])
+      .then(([d, i]: [Record<string, number>, Integrity]) => {
+        setDayTotals(d);
+        setChain(i);
+      })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Failed to load");
       });
-  }, [selectedId]);
+  }, [selectionKey, reloadKey]);
+
+  const reload = (): void => {
+    setReloadKey((k) => k + 1);
+  };
 
   const series = useMemo(() => {
     if (dayTotals === null) {
@@ -64,6 +73,16 @@ export function History({ devices, selectedId, onSelect }: HistoryProps): ReactN
       seconds: dayTotals[day] ?? 0,
     }));
   }, [dayTotals, range]);
+
+  // devices: null = still loading, [] = loaded and empty.
+  if (devices === null) {
+    return (
+      <div className="view">
+        <h2>History</h2>
+        <p className="fine">Loading devices…</p>
+      </div>
+    );
+  }
 
   if (devices.length === 0) {
     return (
@@ -76,6 +95,14 @@ export function History({ devices, selectedId, onSelect }: HistoryProps): ReactN
     );
   }
 
+  const selectionLabel =
+    selectedIds.length === devices.length
+      ? null
+      : devices
+          .filter((d) => selectedIds.includes(d.id))
+          .map((d) => d.name)
+          .join(", ");
+
   const maxSeconds = series === null ? 1 : Math.max(1, ...series.map((s) => s.seconds));
   const totalSeconds =
     series === null ? 0 : series.reduce((acc, s) => acc + s.seconds, 0);
@@ -84,26 +111,25 @@ export function History({ devices, selectedId, onSelect }: HistoryProps): ReactN
     <div className="view">
       <h2>History</h2>
       {devices.length > 1 && (
-        <div className="device-picker">
-          <label htmlFor="hist-device">Device</label>
-          <select
-            id="hist-device"
-            value={selectedId ?? ""}
-            onChange={(e) => onSelect(Number(e.target.value))}
-          >
-            {devices.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <DevicePicker
+          devices={devices}
+          selectedIds={selectedIds}
+          onChange={onChange}
+          id="hist-device"
+        />
+      )}
+
+      {selectionLabel !== null && (
+        <p className="fine selection-note">Showing: {selectionLabel}</p>
       )}
 
       {error !== null && (
-        <p className="error" role="alert">
-          {error}
-        </p>
+        <div className="error-banner" role="alert">
+          <span>{error}</span>
+          <button type="button" className="subtle linklike" onClick={reload}>
+            Retry
+          </button>
+        </div>
       )}
 
       <div className="range-picker">

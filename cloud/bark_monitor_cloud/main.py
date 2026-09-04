@@ -17,6 +17,8 @@ if __package__ in (None, ""):
         "Dashboard UI: see cloud/dashboard/README.md"
     )
 
+from pathlib import Path
+
 from fastapi import FastAPI
 
 from bark_monitor_cloud.auth_router import router as auth_router
@@ -37,7 +39,20 @@ def create_app(db_path: str | None = None) -> FastAPI:
         version="0.1.0",
         description="Hosted dashboard API for bark_monitor devices",
     )
-    app.state.db = init_db(db_path or settings.database_path)
+    resolved = db_path or settings.database_path
+    app.state.db = init_db(resolved)
+
+    # Startup visibility: a fresh/empty DB after an accidental rm or a
+    # path typo would otherwise be silent — print what we are serving.
+    users = app.state.db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    devices = app.state.db.execute("SELECT COUNT(*) FROM devices").fetchone()[0]
+    events = app.state.db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+    db_file = Path(resolved).resolve()
+    print(
+        f"[bark-cloud] db: {db_file} "
+        f"(users={users} devices={devices} events={events})",
+        flush=True,
+    )
 
     app.include_router(auth_router)
     app.include_router(devices_router)

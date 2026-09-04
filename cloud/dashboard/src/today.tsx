@@ -1,11 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { activities, days, integrity, type Activity, type DeviceOut, type Integrity } from "./api";
+import {
+  activities,
+  days,
+  integrity,
+  type Activity,
+  type DeviceOut,
+  type Integrity,
+} from "./api";
+import { DevicePicker } from "./device_picker";
 
 interface TodayProps {
-  devices: DeviceOut[];
-  selectedId: number | null;
-  onSelect: (id: number) => void;
+  devices: DeviceOut[] | null;
+  selectedIds: number[];
+  onChange: (ids: number[]) => void;
 }
 
 function localDay(): string {
@@ -25,24 +33,31 @@ function formatSeconds(total: number): string {
   return `${minutes}m ${seconds.toString().padStart(2, "0")}s`;
 }
 
-export function Today({ devices, selectedId, onSelect }: TodayProps): ReactNode {
+export function Today({ devices, selectedIds, onChange }: TodayProps): ReactNode {
   const [dayTotals, setDayTotals] = useState<Record<string, number> | null>(null);
   const [feed, setFeed] = useState<Activity[] | null>(null);
   const [chain, setChain] = useState<Integrity | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const selectionKey = useMemo(
+    () => [...selectedIds].sort((a, b) => a - b).join(","),
+    [selectedIds]
+  );
 
   useEffect(() => {
-    if (selectedId === null) {
+    if (selectedIds.length === 0) {
       return;
     }
+    const ids = selectionKey.split(",").map(Number);
     setError(null);
     setDayTotals(null);
     setFeed(null);
     setChain(null);
     Promise.all([
-      days(selectedId),
-      activities(selectedId, 20),
-      integrity(selectedId),
+      days(ids),
+      activities(ids, 20),
+      integrity(ids),
     ])
       .then(([d, a, i]: [Record<string, number>, Activity[], Integrity]) => {
         setDayTotals(d);
@@ -52,7 +67,11 @@ export function Today({ devices, selectedId, onSelect }: TodayProps): ReactNode 
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Failed to load");
       });
-  }, [selectedId]);
+  }, [selectionKey, reloadKey]);
+
+  const reload = (): void => {
+    setReloadKey((k) => k + 1);
+  };
 
   const todaySeconds = useMemo(() => {
     if (dayTotals === null) {
@@ -60,6 +79,17 @@ export function Today({ devices, selectedId, onSelect }: TodayProps): ReactNode 
     }
     return dayTotals[localDay()] ?? 0;
   }, [dayTotals]);
+
+  // devices: null = still loading, [] = loaded and empty — different
+  // things, and both deserve their own honest message.
+  if (devices === null) {
+    return (
+      <div className="view">
+        <h2>Today</h2>
+        <p className="fine">Loading devices…</p>
+      </div>
+    );
+  }
 
   if (devices.length === 0) {
     return (
@@ -72,30 +102,38 @@ export function Today({ devices, selectedId, onSelect }: TodayProps): ReactNode 
     );
   }
 
+  const selectionLabel =
+    selectedIds.length === devices.length
+      ? null
+      : devices
+          .filter((d) => selectedIds.includes(d.id))
+          .map((d) => d.name)
+          .join(", ");
+
   return (
     <div className="view">
       <h2>Today</h2>
       {devices.length > 1 && (
-        <div className="device-picker">
-          <label htmlFor="device">Device</label>
-          <select
-            id="device"
-            value={selectedId ?? ""}
-            onChange={(e) => onSelect(Number(e.target.value))}
-          >
-            {devices.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <DevicePicker
+          devices={devices}
+          selectedIds={selectedIds}
+          onChange={onChange}
+          id="today-device"
+        />
+      )}
+      {selectionLabel !== null && (
+        <p className="fine selection-note">
+          Showing: {selectionLabel}
+        </p>
       )}
 
       {error !== null && (
-        <p className="error" role="alert">
-          {error}
-        </p>
+        <div className="error-banner" role="alert">
+          <span>{error}</span>
+          <button type="button" className="subtle linklike" onClick={reload}>
+            Retry
+          </button>
+        </div>
       )}
 
       <div className="stat-cards">
@@ -127,7 +165,17 @@ export function Today({ devices, selectedId, onSelect }: TodayProps): ReactNode 
 
       <h3>Recent activity</h3>
       {feed === null ? (
-        <p className="fine">Loading…</p>
+        error !== null ? (
+          <p className="fine">
+            Could not load activity —{" "}
+            <button type="button" className="linklike" onClick={reload}>
+              retry
+            </button>
+            .
+          </p>
+        ) : (
+          <p className="fine">Loading…</p>
+        )
       ) : feed.length === 0 ? (
         <p className="fine">
           No activity mirrored yet — the device pushes when it can reach the

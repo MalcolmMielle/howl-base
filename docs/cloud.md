@@ -76,6 +76,33 @@ python -m bark_monitor_cloud 0.0.0.0 8080  # custom host/port
 The `PORT` environment variable is honoured as the default port (handy
 for PaaS deploys). `uvicorn bark_monitor_cloud.main:app` works too.
 
+### Changing ports
+
+The backend port, three ways (all equivalent):
+
+```bash
+python -m bark_monitor_cloud 127.0.0.1 8001   # positional [host] [port]
+PORT=8001 python -m bark_monitor_cloud         # env var
+uvicorn bark_monitor_cloud.main:app --port 8001  # uvicorn's own flag
+```
+
+While hacking on the dashboard (`npm run dev`), the frontend and the
+backend are two processes, so there are two ports:
+
+```bash
+npm run dev -- --port 5174                       # the Vite dev server
+VITE_API_TARGET=http://127.0.0.1:8001 npm run dev  # proxy → backend on 8001
+```
+
+The `--` before `--port` is npm's separator: without it npm swallows
+the flag. `VITE_API_TARGET` tells the dev proxy where the API lives
+(default `http://127.0.0.1:8000`) — set it whenever the backend is not
+on 8000, or `npm run dev` will proxy into the void. The built bundle
+has no such problem: `dist/` is served same-origin by the backend.
+
+`[Errno 98] address already in use` means another process owns the
+port — often a leftover server. Find it with `ss -tlnp | grep :8000`
+(kill by the reported pid) or just pick another port.
 ### Environment variables
 
 | Variable | Meaning | Default |
@@ -106,8 +133,9 @@ and expires after 30 minutes. With SMTP configured the same link
 arrives by email and the dashboard says so.
 
 The dashboard itself is a separate Vite dev server while hacking on the
-UI (`npm run dev` inside `cloud/dashboard/`, proxying API calls to
-`127.0.0.1:8000`) — details in the dashboard README.
+UI (`npm run dev` inside `cloud/dashboard/`, proxying API calls to the
+backend) — ports and the proxy target are covered in
+[the dashboard README](../cloud/dashboard/README.md#develop).
 
 ### Secrets and sessions
 

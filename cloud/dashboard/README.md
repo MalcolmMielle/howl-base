@@ -39,6 +39,14 @@ npm run dev                            # serves http://localhost:5173
 Open **http://localhost:5173**. The dev server proxies `/auth`, `/api`
 and `/devices` to `http://127.0.0.1:8000`.
 
+**Moving ports:** the frontend follows Vite's own flag —
+`npm run dev -- --port 5174`. If the *backend* is not on 8000, tell the
+proxy where it is:
+
+```bash
+VITE_API_TARGET=http://127.0.0.1:8001 npm run dev
+```
+
 **Signing in while developing:** there are no passwords. Submit an email
 on the landing page; without SMTP configured the one-time link is
 printed to the **backend terminal** (`[magic-link] you@example.com:

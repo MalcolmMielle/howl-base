@@ -17,19 +17,22 @@ export interface DeviceOut {
   audio_consent: boolean;
 }
 
-export interface Integrity {
-  verified: boolean;
-  event_count: number;
-  head_hash: string | null;
-}
+export type DeviceIds = number[];
 
 export interface SessionToken {
   token: string;
   email: string;
 }
 
+export interface Integrity {
+  verified: boolean;
+  event_count: number;
+  head_hash: string | null;
+}
+
 export class ApiError extends Error {
   status: number;
+
 
   constructor(status: number, message: string) {
     super(message);
@@ -58,7 +61,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (token !== null && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
   }
-  const response = await fetch(path, { ...options, headers });
+  // Hard timeout: a hung request must never leave the UI stuck on
+  // "Loading…" — after 10s we surface a retryable error instead.
+  const response = await fetch(path, {
+    ...options,
+    headers,
+    signal: AbortSignal.timeout(10_000),
+  });
   if (!response.ok) {
     let detail = `${response.status}`;
     try {
@@ -112,13 +121,19 @@ export const setAudioConsent = (
     method: "POST",
   });
 
-export const days = (deviceId: number): Promise<DaysResponse> =>
-  request(`/api/days?device_id=${deviceId}`);
+const deviceIdsQuery = (ids: DeviceIds): string =>
+  ids.map((id) => `device_id=${id}`).join("&");
 
-export const activities = (deviceId: number, limit?: number): Promise<Activity[]> =>
+export const days = (deviceIds: DeviceIds): Promise<DaysResponse> =>
+  request(`/api/days?${deviceIdsQuery(deviceIds)}`);
+
+export const activities = (
+  deviceIds: DeviceIds,
+  limit?: number
+): Promise<Activity[]> =>
   request(
-    `/api/activities?device_id=${deviceId}${limit !== undefined ? `&limit=${limit}` : ""}`
+    `/api/activities?${deviceIdsQuery(deviceIds)}${limit !== undefined ? `&limit=${limit}` : ""}`
   );
 
-export const integrity = (deviceId: number): Promise<Integrity> =>
-  request(`/api/integrity?device_id=${deviceId}`);
+export const integrity = (deviceIds: DeviceIds): Promise<Integrity> =>
+  request(`/api/integrity?${deviceIdsQuery(deviceIds)}`);

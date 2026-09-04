@@ -22,7 +22,7 @@ function Dashboard(): ReactNode {
   const auth = useAuth();
   const [view, setView] = useState<View>(currentView());
   const [devices, setDevices] = useState<DeviceOut[] | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
   useEffect(() => {
     const onHash = (): void => setView(currentView());
@@ -37,11 +37,9 @@ function Dashboard(): ReactNode {
     listDevices()
       .then((list: DeviceOut[]) => {
         setDevices(list);
-        setSelectedId((prev) => {
-          if (prev !== null && list.some((d) => d.id === prev)) {
-            return prev;
-          }
-          return list.length > 0 ? list[0].id : null;
+        setSelectedIds((prev) => {
+          const kept = prev.filter((id) => list.some((d) => d.id === id));
+          return kept.length > 0 ? kept : list.map((d) => d.id);
         });
       })
       .catch(() => {
@@ -56,11 +54,9 @@ function Dashboard(): ReactNode {
     listDevices()
       .then((list: DeviceOut[]) => {
         setDevices(list);
-        setSelectedId((prev) => {
-          if (prev !== null && list.some((d) => d.id === prev)) {
-            return prev;
-          }
-          return list.length > 0 ? list[0].id : null;
+        setSelectedIds((prev) => {
+          const kept = prev.filter((id) => list.some((d) => d.id === id));
+          return kept.length > 0 ? kept : list.map((d) => d.id);
         });
       })
       .catch(() => undefined);
@@ -78,20 +74,32 @@ function Dashboard(): ReactNode {
     switch (view) {
       case "history":
         return (
-          <History devices={devices ?? []} selectedId={selectedId} onSelect={setSelectedId} />
+          <History
+            devices={devices}
+            selectedIds={selectedIds}
+            onChange={setSelectedIds}
+          />
         );
       case "devices":
         return (
           <Devices
             devices={devices ?? []}
             onChanged={refreshDevices}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
+            selectedIds={selectedIds}
+            onCreated={(id: number): void => {
+              setSelectedIds((prev) =>
+                prev.includes(id) ? prev : [...prev, id]
+              );
+          }}
           />
         );
       default:
         return (
-          <Today devices={devices ?? []} selectedId={selectedId} onSelect={setSelectedId} />
+          <Today
+            devices={devices}
+            selectedIds={selectedIds}
+            onChange={setSelectedIds}
+          />
         );
     }
   };
