@@ -7,16 +7,20 @@ Pairing flow:
    receives the long-lived device token (bound to DEVICE_UID so a
    leaked code cannot pair a different device).
 3. The device then pushes events with the token.
+
+Device count is tier-gated: free = 1 device, pro = 10 (402 when the
+limit is hit). Audio consent withdrawal deletes all stored audio for
+the device (GDPR Art. 7 promise from 2b).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from bark_monitor_cloud import security
+from bark_monitor_cloud import security, tiers
 from bark_monitor_cloud.db import iso, utcnow
 from bark_monitor_cloud.deps import get_current_user, get_db
 
@@ -78,8 +82,18 @@ def create_device(
     user: dict[str, Any] = Depends(get_current_user),
     connection=Depends(get_db),
 ) -> DeviceOut:
-    # Free tier: one device. The tier check comes from billing (2c);
-    # until then everyone can create devices.
+    limits = tiers.user_limits(connection, user)
+    count = connection.execute(
+        "SELECT COUNT(*) FROM devices WHERE user_id = ?", (user["id"],)
+    ).fetchone()[0]
+    if count >= limits.max_devices:
+        raise HTTPException(
+            status_code=402,
+            detail=(
+                f"Your {limits.tier} plan allows {limits.max_devices} device(s). "
+                "Upgrade to pro to add more."
+            ),
+        )
     device = connection.execute(
         "INSERT INTO devices (user_id, name, device_token, pairing_code,"
         " created_at) VALUES (?, ?, ?, ?, ?)",
@@ -124,6 +138,7 @@ def pair_device(body: PairRequest, connection=Depends(get_db)) -> PairResponse:
 @router.delete("/{device_id}", status_code=204)
 def delete_device(
     device_id: int,
+    request: Request,
     user: dict[str, Any] = Depends(get_current_user),
     connection=Depends(get_db),
 ) -> Response:
@@ -134,6 +149,10 @@ def delete_device(
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="no such device")
+    # Delete stored audio first: the audio_objects rows cascade with
+    # the device, but the blobs (disk or R2) need explicit removal.
+    audio = request.app.state.audio
+    audio.delete_device_audio(connection, device_id)
     connection.execute("DELETE FROM devices WHERE id = ?", (device_id,))
     connection.commit()
     return Response(status_code=204)
@@ -143,11 +162,12 @@ def delete_device(
 def set_audio_consent(
     device_id: int,
     granted: bool,
+    request: Request,
     user: dict[str, Any] = Depends(get_current_user),
     connection=Depends(get_db),
 ) -> dict[str, bool]:
     """Explicit per-device audio consent (GDPR Art. 7: granular,
-    logged, withdrawable). Withdrawal deletes all stored audio (2c)."""
+    logged, withdrawable). Withdrawal deletes all stored audio."""
     row = connection.execute(
         "SELECT id FROM devices WHERE id = ? AND user_id = ?",
         (device_id, user["id"]),
@@ -164,5 +184,8 @@ def set_audio_consent(
             device_id,
         ),
     )
+    if not granted:
+        # Withdrawal = erasure of the audio it covered.
+        request.app.state.audio.delete_device_audio(connection, device_id)
     connection.commit()
     return {"audio_consent": granted}

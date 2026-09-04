@@ -22,11 +22,15 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from bark_monitor_cloud.auth_router import router as auth_router
+from bark_monitor_cloud.audio import build_audio_storage
+from bark_monitor_cloud.billing_router import router as billing_router
 from bark_monitor_cloud.dashboard_router import router as dashboard_router
 from bark_monitor_cloud.dashboard_static import mount_dashboard
 from bark_monitor_cloud.db import init_db
 from bark_monitor_cloud.devices_router import router as devices_router
 from bark_monitor_cloud.ingest_router import router as ingest_router
+from bark_monitor_cloud.payments import FakeProvider, MollieProvider, PaymentError
+from bark_monitor_cloud import retention
 
 
 def create_app(db_path: str | None = None) -> FastAPI:
@@ -40,7 +44,34 @@ def create_app(db_path: str | None = None) -> FastAPI:
         description="Hosted dashboard API for bark_monitor devices",
     )
     resolved = db_path or settings.database_path
+    resolved = db_path or settings.database_path
     app.state.db = init_db(resolved)
+
+    # Billing: the configured PaymentProvider (fake by default — no
+    # network, upgrade journey fully exercisable; "mollie" for real
+    # payments).
+    if settings.payment_provider == "mollie":
+        try:
+            app.state.payments = MollieProvider()
+        except PaymentError as error:
+            raise SystemExit(f"billing misconfigured: {error}") from error
+    else:
+        fake = FakeProvider()
+        fake.set_base_url("")  # checkout URLs become app-relative paths
+        app.state.payments = fake
+
+    # Audio storage: local disk (default) or R2 when configured.
+    app.state.audio = build_audio_storage(resolved)
+
+    # Free-tier retention: prune old events for free users on startup
+    # (the pruner also runs per push; 0 disables both).
+    pruned = 0
+    if settings.free_tier_retention_days > 0:
+        connection = app.state.db.execute("SELECT * FROM users").fetchall()
+        for user in connection:
+            pruned += retention.prune_user(app.state.db, dict(user))
+    if pruned:
+        print(f"[bark-cloud] retention: pruned {pruned} old events", flush=True)
 
     # Startup visibility: a fresh/empty DB after an accidental rm or a
     # path typo would otherwise be silent — print what we are serving.
@@ -58,6 +89,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
     app.include_router(devices_router)
     app.include_router(ingest_router)
     app.include_router(dashboard_router)
+    app.include_router(billing_router)
 
     @app.get("/health")
     def health() -> dict[str, str]:

@@ -135,4 +135,80 @@ assert consent.status_code == 200
 assert consent.json() == {"audio_consent": True}
 print("7. audio consent granted")
 
-print("\nE2E OK: the served dashboard + API journey is green.")
+# 2c journey continues below: tiers, billing, audio.
+
+# -----------------------------------------------------------------------
+# 2c journey: tier gating, upgrade, audio upload, consent withdrawal.
+# -----------------------------------------------------------------------
+
+# 8. Free tier: a second device is refused with an upgrade hint.
+second = client.post("/devices", json={"name": "Garden Pi"}, headers=headers)
+assert second.status_code == 402, second.text
+print("8. free tier gate: second device refused (402)")
+
+# 9. The account's tier and limits, as the badge reads them.
+me = client.get("/api/me", headers=headers).json()
+assert me["tier"] == "free", me
+assert me["max_devices"] == 1
+print(f"9. /api/me: tier={me['tier']} max_devices={me['max_devices']}")
+
+# 10. Upgrade through the fake provider: checkout -> pay -> pro.
+checkout = client.post("/billing/checkout", headers=headers).json()
+assert "/billing/fake/pay/" in checkout["checkout_url"], checkout
+paid = client.post(checkout["checkout_url"])
+assert paid.status_code == 200, paid.text
+me = client.get("/api/me", headers=headers).json()
+assert me["tier"] == "pro", me
+assert me["max_devices"] == 10
+second = client.post("/devices", json={"name": "Garden Pi"}, headers=headers)
+assert second.status_code == 201, second.text
+print(f"10. upgraded: tier={me['tier']}, second device now allowed")
+
+# 11. Audio: ask where to upload, PUT FLAC bytes, download them.
+url_resp = client.post(
+    "/ingest/audio-url",
+    json={"event_hash": events[-1]["hash"], "size_bytes": 8},
+    headers={"Authorization": f"Bearer {device_token}"},
+)
+assert url_resp.status_code == 200, url_resp.text
+upload_url = url_resp.json()["upload_url"]
+flac = b"fLaC" + b"\x00" * 4  # placeholder bytes; the route stores what arrives
+put = client.put(
+    upload_url,
+    content=flac,
+    headers={"Authorization": f"Bearer {device_token}"},
+)
+assert put.status_code == 204, put.text
+download = client.get(
+    f"/api/audio/{device_json['id']}/{events[-1]['hash']}", headers=headers
+)
+assert download.status_code == 200, download.text
+assert download.content == flac
+print("11. audio roundtrip: uploaded FLAC served back")
+
+# 12. Withdraw consent: the stored audio is deleted (GDPR).
+withdraw = client.post(
+    f"/devices/{device_json['id']}/audio-consent",
+    params={"granted": False},
+    headers=headers,
+)
+assert withdraw.status_code == 200
+gone = client.get(
+    f"/api/audio/{device_json['id']}/{events[-1]['hash']}", headers=headers
+)
+assert gone.status_code == 404
+gone2 = client.post(
+    "/ingest/audio-url",
+    json={"event_hash": events[-1]["hash"], "size_bytes": 8},
+    headers={"Authorization": f"Bearer {device_token}"},
+)
+assert gone2.status_code == 403
+print("12. consent withdrawn: audio deleted, uploads refused (403)")
+
+# 13. Cancel: back to free, the limits re-apply.
+cancel = client.post("/billing/cancel", headers=headers)
+assert cancel.status_code == 200, cancel.text
+assert cancel.json()["tier"] == "free"
+print("13. subscription canceled: back on free")
+
+print("\nE2E OK: 2c journey (tiers, billing, audio) is green.")

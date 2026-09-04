@@ -486,3 +486,31 @@ button.danger.subtle {
   max-width: 30rem;
   margin: 2rem auto;
 }
+
+/* Tier badge (2c): plan indicator in the header nav. */
+.badge.tier {
+  background: #eceff4;
+  color: #444;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+  align-self: center;
+}
+
+.badge.tier.pro {
+  background: #e6f4ea;
+  color: var(--ok);
+}
+
+/* Billing card (2c): plan summary + upgrade/cancel on Devices. */
+.card.billing {
+  border-left: 4px solid #d0d7de;
+}
+
+.card.billing.pro {
+  border-left-color: var(--ok);
+}
+
+.card.billing p {
+  margin: 0.3rem 0;
+}

@@ -1,0 +1,162 @@
+"""Database schema and migrations for the cloud app.
+
+The schema is defined at **versions**: ``SCHEMA_V1`` is the 2a/2b
+layout, and every later change is an explicit migration step from one
+version to the next. Opening a database applies all pending steps in
+order inside one transaction, then stamps the reached version in
+``schema_info`` (same table/key the device store uses, so tooling can
+read either side uniformly).
+
+Downgrading is refused loudly: a newer database opened by an older
+release must fail at startup instead of silently corrupting.
+
+Version log:
+- v1 (2a/2b): users, devices, consents, magic_links + tenant events.
+- v2 (2c): tier-aware users (``mollie_customer_id`` for the billing
+  provider), free-tier ``chain_anchor_hash`` retention bookkeeping,
+  subscriptions, payments, audio_objects.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from bark_events import EVENTS_TABLE_TENANT
+
+SCHEMA_VERSION = 2
+
+# v1: the original 2a/2b schema, kept verbatim so migration of a v1
+# database is "apply nothing, stamp version 1" and fresh databases
+# still get the same tables before the v2 steps run.
+SCHEMA_V1 = """
+CREATE TABLE IF NOT EXISTS users (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    email      TEXT NOT NULL UNIQUE,
+    tier       TEXT NOT NULL DEFAULT 'free',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS devices (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name          TEXT NOT NULL,
+    device_token  TEXT NOT NULL UNIQUE,
+    pairing_code  TEXT UNIQUE,
+    device_uid    TEXT UNIQUE,
+    acked_event_id INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT NOT NULL
+);
+
+{events_table}
+
+CREATE TABLE IF NOT EXISTS consents (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id   INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    audio_consent INTEGER NOT NULL DEFAULT 0,
+    granted_at  TEXT,
+    withdrawn_at TEXT
+);
+CREATE TABLE IF NOT EXISTS magic_links (
+    token      TEXT PRIMARY KEY,
+    email      TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+""".format(events_table=EVENTS_TABLE_TENANT)
+
+# v2 (2c): billing + retention + audio storage.
+SCHEMA_V2 = """
+ALTER TABLE users ADD COLUMN mollie_customer_id TEXT;
+
+CREATE TABLE IF NOT EXISTS chain_anchors (
+    device_id   INTEGER PRIMARY KEY REFERENCES devices(id) ON DELETE CASCADE,
+    anchor_hash TEXT NOT NULL,
+    pruned_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    provider       TEXT NOT NULL,
+    provider_ref   TEXT NOT NULL UNIQUE,
+    status         TEXT NOT NULL,
+    tier           TEXT NOT NULL DEFAULT 'pro',
+    current_period_start TEXT NOT NULL,
+    current_period_end   TEXT NOT NULL,
+    created_at     TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    provider     TEXT NOT NULL,
+    provider_ref TEXT NOT NULL UNIQUE,
+    amount       TEXT NOT NULL,
+    currency     TEXT NOT NULL,
+    status       TEXT NOT NULL,
+    paid_at      TEXT,
+    created_at   TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audio_objects (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id   INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    event_hash  TEXT NOT NULL UNIQUE,
+    filename    TEXT NOT NULL,
+    size_bytes  INTEGER NOT NULL,
+    created_at  TEXT NOT NULL
+);
+"""
+
+MIGRATIONS: dict[int, str] = {
+    # 1 -> 2: run the v2 DDL. Safe on a v1 database (all steps are
+    # ADD COLUMN / IF NOT EXISTS); a fresh database also passes through
+    # here after SCHEMA_V1 was applied.
+    1: SCHEMA_V2,
+}
+
+
+def apply_schema(connection: sqlite3.Connection) -> int:
+    """Create or migrate the schema; returns the applied version.
+
+    ``schema_info`` is created first (it holds the version itself).
+    Databases from before schema versioning (2a/2b) have no
+    ``schema_info`` row: they are stamped v1 and migrated from there.
+    """
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS schema_info (
+            key   TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )
+        """
+    )
+    row = connection.execute(
+        "SELECT value FROM schema_info WHERE key = 'version'"
+    ).fetchone()
+    if row is None:
+        version = 1
+        connection.executescript(SCHEMA_V1)
+        connection.execute(
+            "INSERT INTO schema_info (key, value) VALUES ('version', ?)",
+            (str(version),),
+        )
+    else:
+        version = int(row[0])
+
+    if version > SCHEMA_VERSION:
+        raise RuntimeError(
+            f"Database uses schema version {version}, newer than this "
+            f"bark-monitor-cloud release supports ({SCHEMA_VERSION}). "
+            "Update the server."
+        )
+
+    while version < SCHEMA_VERSION:
+        connection.executescript(MIGRATIONS[version])
+        version += 1
+        connection.execute(
+            "UPDATE schema_info SET value = ? WHERE key = 'version'",
+            (str(version),),
+        )
+    connection.commit()  # standalone users need it; the app commits anyway
+    return version

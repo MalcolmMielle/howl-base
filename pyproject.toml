@@ -22,6 +22,7 @@ dependencies = [
   "nc-py-api>=0.20.2",
   "fastapi-rss>=0.3.0",
   "nio-bot[cli,e2ee]>=1.1.1",
+  "soundfile>=0.14.0",
 ]
 keywords = [
   "bark",

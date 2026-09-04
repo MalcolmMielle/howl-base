@@ -10,6 +10,10 @@ Every endpoint accepts one or more `device_id` query params: the
 dashboard aggregates across the selected devices (All = every device).
 A single `device_id` behaves exactly as before — one device, same
 numbers — so existing callers (device CLI, e2e, seed) are unaffected.
+
+Chain verification is anchor-aware: for a device whose free-tier
+retention pruned old events, the retained chain verifies starting at
+the retention anchor (see retention.py) instead of true genesis.
 """
 
 from __future__ import annotations
@@ -17,9 +21,11 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse, RedirectResponse, Response
 
-from bark_monitor_cloud import chain
+from bark_monitor_cloud import chain, retention, tiers
+from bark_monitor_cloud.audio import LocalAudioStorage
 from bark_monitor_cloud.deps import get_current_user, get_db
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
@@ -44,6 +50,7 @@ def _own_devices(
 def _device_events(
     connection: Any, device_id: int, kinds: list[str] | None = None
 ) -> list[dict[str, Any]]:
+    """Events with the payload decoded (day totals, feeds)."""
     rows: list[Any] = []
     if kinds is None:
         rows = connection.execute(
@@ -60,6 +67,64 @@ def _device_events(
         ).fetchall()
     return [dict(row) for row in rows]
 
+
+def _raw_events(connection: Any, device_id: int) -> list[dict[str, Any]]:
+    """Events in the raw string form verification uses (payload is the
+    canonical JSON text, exactly what was hashed)."""
+    rows = connection.execute(
+        "SELECT timestamp, kind, payload, prev_hash, hash FROM events"
+        " WHERE device_id = ? ORDER BY id ASC",
+        (device_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@router.get("/me")
+def me(
+    user: dict[str, Any] = Depends(get_current_user),
+    connection=Depends(get_db),
+) -> dict[str, Any]:
+    """The signed-in user: email + tier + limits. The dashboard badge
+    and every gating message read from here."""
+    limits = tiers.user_limits(connection, user)
+    return {
+        "email": user["email"],
+        "tier": limits.tier,
+        "max_devices": limits.max_devices,
+        "history_days": limits.history_days,
+        "pdfs_per_month": limits.pdfs_per_month,
+    }
+
+
+@router.get("/audio/{device_id}/{event_hash}")
+def audio_download(
+    device_id: int,
+    event_hash: str,
+    request: Request,
+    user: dict[str, Any] = Depends(get_current_user),
+    connection=Depends(get_db),
+) -> Response:
+    """Stream one stored recording (local backend) or redirect to a
+    presigned R2 URL. Ownership-checked via the device."""
+    device = connection.execute(
+        "SELECT id FROM devices WHERE id = ? AND user_id = ?",
+        (device_id, user["id"]),
+    ).fetchone()
+    if device is None:
+        raise HTTPException(status_code=404, detail="no such device")
+    row = connection.execute(
+        "SELECT 1 FROM audio_objects WHERE device_id = ? AND event_hash = ?",
+        (device_id, event_hash),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="no such audio")
+    storage = request.app.state.audio
+    if isinstance(storage, LocalAudioStorage):
+        path = storage.file_path(device_id, event_hash)
+        return FileResponse(
+            path, media_type="audio/flac", filename=f"{event_hash}.flac"
+        )
+    return RedirectResponse(storage.download_url(connection, device_id, event_hash))
 
 @router.get("/days")
 def days(
@@ -111,7 +176,10 @@ def integrity(
     user: dict[str, Any] = Depends(get_current_user),
     connection=Depends(get_db),
 ) -> dict[str, Any]:
-    """Chain verification status, aggregated over the selected devices."""
+    """Chain verification status, aggregated over the selected devices.
+
+    Anchored: a pruned device verifies from its retention anchor.
+    """
     devices = _own_devices(connection, user["id"], device_ids)
     verified = True
     event_count = 0
@@ -119,7 +187,9 @@ def integrity(
     for device in devices:
         events = _device_events(connection, device["id"])
         event_count += len(events)
-        if not chain.verify_chain(events):
+        if not retention.anchored_verify_chain(
+            connection, device["id"], _raw_events(connection, device["id"])
+        ):
             verified = False
         if events:
             head_hash = events[-1]["hash"]

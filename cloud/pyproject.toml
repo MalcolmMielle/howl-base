@@ -16,6 +16,7 @@ dependencies = [
   "httpx>=0.28.0",
   "itsdangerous>=2.2.0",
   "PyJWT>=2.10.0",
+  "soundfile>=0.14.0",
 ]
 
 [tool.uv.sources]

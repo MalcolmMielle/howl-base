@@ -24,6 +24,10 @@ def client(tmp_path: Path) -> TestClient:
     # Fresh DB per test; fixed secret so tokens verify across calls.
     os.environ["BARK_CLOUD_SECRET_KEY"] = "test-secret"
     os.environ["BARK_CLOUD_DATABASE_PATH"] = str(tmp_path / "test.db")
+    # Other suites' fixtures set this to 7; these tests assert full
+    # history, so pin it off (order-independent no matter what ran
+    # earlier in this pytest process).
+    os.environ["BARK_CLOUD_FREE_TIER_RETENTION_DAYS"] = "0"
     from bark_monitor_cloud import config
 
     config.get_settings.cache_clear()
@@ -365,8 +369,14 @@ class TestMultiDevice:
     repeated in the query); a single device_id keeps the old contract."""
 
     def _two_devices(self, client: TestClient) -> dict:
-        """Two paired devices, each with its own 2-event chain."""
+        """Two paired devices, each with its own 2-event chain.
+
+        Two devices for one user is pro-tier usage since 2c: upgrade
+        through the fake provider first so creation is allowed.
+        """
         headers = _auth_headers(client)
+        checkout = client.post("/billing/checkout", headers=headers).json()
+        client.post(checkout["checkout_url"])
         devices = []
         for name in ("Garden", "Living room"):
             response = client.post(

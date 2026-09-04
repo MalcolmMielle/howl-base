@@ -5,20 +5,55 @@ and `load_state` returns None, so the cloud mirror can never overwrite
 local history. The device pushes the events after its acked head on
 every `update_file` call (the recorder calls it after each batch of
 appends) and stores the acked device-local event id.
+
+Audio (Phase 2c): `save_audio` converts the recorder's WAV files to
+FLAC (lossless, ~half the size) and uploads each one against its
+activity event's chain hash. Upload is opt-in per device on the
+cloud (audio consent); without consent the cloud refuses and the
+device stops retrying that file. The cloud may hand out a presigned
+R2 URL (direct-to-bucket upload) or its own ingest path — both are
+plain HTTP PUTs from the device's point of view.
 """
 
 from __future__ import annotations
 
+import io
 import json
 import sqlite3
 from pathlib import Path
 
 import requests
+import soundfile as sf
 
 from bark_monitor import logger
 from bark_monitor.base_sync import BaseSync
-
+from bark_monitor.recorders.recording import EVENT_KIND_ACTIVITY
 from bark_monitor.storage.event_store import EventStore
+
+
+def wav_to_flac(wav_path: Path) -> bytes | None:
+    """Read a WAV file and return FLAC bytes (None when unreadable).
+
+    Lossless: the FLAC decodes back to the same samples, so evidence
+    audio is not degraded by syncing. Done in-memory — recordings are
+    short (seconds), not whole-day files.
+    """
+    try:
+        data, samplerate = sf.read(wav_path, dtype="int16")
+        buffer = io.BytesIO()
+        sf.write(buffer, data, samplerate, format="FLAC")
+        return buffer.getvalue()
+    except Exception as error:  # noqa: BLE001
+        logger.warning(f"could not convert {wav_path.name} to FLAC: {error}")
+        return None
+
+
+def _append_audio_ack(ack_file: Path, event_hash: str) -> None:
+    """Record one uploaded event hash so it is never re-uploaded."""
+    ack_file.parent.mkdir(parents=True, exist_ok=True)
+    with ack_file.open("a") as handle:
+        handle.write(event_hash + "\n")
+
 
 class BarkCloudSync(BaseSync):
     """Sync the event store to the bark_monitor cloud (push-only)."""
@@ -59,8 +94,19 @@ class BarkCloudSync(BaseSync):
             logger.warning(f"cloud sync failed, will retry next tick: {error}")
 
     def save_audio(self, audio_folder: Path) -> None:
-        """Audio upload is opt-in per device (GDPR) and arrives in 2c."""
-        # Implemented with the R2 signed-URL flow in Phase 2c.
+        """Upload the folder's recordings as FLAC (opt-in per device).
+
+        For each WAV the recorder wrote, find the activity event that
+        references it (keyed by the event's chain hash), convert to
+        FLAC, ask the cloud where to PUT it, upload. Already-uploaded
+        hashes are skipped via a local ack file, so this is
+        idempotent across restarts. Failures are logged and swallowed
+        like event pushes.
+        """
+        try:
+            self._upload_audio(audio_folder)
+        except Exception as error:  # noqa: BLE001
+            logger.warning(f"audio upload failed, will retry next tick: {error}")
 
     def load_state(self) -> bytes | None:
         """The cloud never writes back: local store is the truth."""
@@ -98,7 +144,6 @@ class BarkCloudSync(BaseSync):
                 " FROM events ORDER BY id ASC"
             ).fetchall()
 
-
     def _push_new_events(self, store: EventStore) -> None:
         self._ack_file = store.path.parent / "cloud_ack.txt"
         acked = self._read_ack()
@@ -130,6 +175,70 @@ class BarkCloudSync(BaseSync):
             )
             response.raise_for_status()
             self._store_ack(int(response.json()["acked_event_id"]))
+
+    # -- audio upload -------------------------------------------------------
+
+    def _upload_audio(self, audio_folder: Path) -> None:
+        store = EventStore(audio_folder.parent)
+        ack_file = store.path.parent / "cloud_audio_ack.txt"
+        acked_hashes: set[str] = set()
+        if ack_file.exists():
+            acked_hashes = {
+                line.strip()
+                for line in ack_file.read_text().splitlines()
+                if line.strip()
+            }
+
+        # Map each WAV to the activity event that recorded it, keyed
+        # by that event's chain hash (the cloud's audio object id).
+        path_to_hash: dict[str, str] = {}
+        for event in store.events(kind=EVENT_KIND_ACTIVITY):
+            audio_path = event["payload"].get("audio_path", "")
+            if audio_path:
+                path_to_hash[Path(audio_path).name] = event["hash"]
+
+        for wav in sorted(audio_folder.rglob("*.wav")):
+            event_hash = path_to_hash.get(wav.name)
+            if event_hash is None or event_hash in acked_hashes:
+                continue
+            flac_bytes = wav_to_flac(wav)
+            if flac_bytes is None:
+                continue
+            response = requests.post(
+                f"{self._server}/ingest/audio-url",
+                json={"event_hash": event_hash, "size_bytes": len(flac_bytes)},
+                headers={"Authorization": f"Bearer {self._token}"},
+                timeout=self._timeout,
+            )
+            if response.status_code == 403:
+                # No audio consent for this device: the cloud refuses
+                # and always will until the user opts in. Stop asking
+                # for this file (ack it) so we don't spam the server.
+                acked_hashes.add(event_hash)
+                _append_audio_ack(ack_file, event_hash)
+                continue
+            response.raise_for_status()
+            upload_url = response.json()["upload_url"]
+            # Local backend: the URL is a relative path on the cloud
+            # app itself (device token required); presigned R2 URLs
+            # are absolute and carry their own auth (no header).
+            if upload_url.startswith("/"):
+                upload_url = self._server + upload_url
+                put = requests.put(
+                    upload_url,
+                    data=flac_bytes,
+                    headers={"Authorization": f"Bearer {self._token}"},
+                    timeout=self._timeout,
+                )
+            else:
+                put = requests.put(
+                    upload_url,
+                    data=flac_bytes,
+                    timeout=self._timeout,
+                )
+            put.raise_for_status()
+            acked_hashes.add(event_hash)
+            _append_audio_ack(ack_file, event_hash)
 
 
 def pair_with_cloud(

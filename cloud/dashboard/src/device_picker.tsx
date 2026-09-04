@@ -12,6 +12,13 @@ interface DevicePickerProps {
  * Multi-select device chips: "All" plus one pill per device. The same
  * visual language as the History range chips. Selecting devices
  * determines what the stats aggregate over; "All" is the default.
+ *
+ * Toggle semantics: while every device is selected (the "All" state),
+ * clicking a chip narrows the selection to that one device. Toggling
+ * it off instead would leave the *other* devices highlighted, which
+ * reads as "clicking this device selected the others". Once a strict
+ * subset is selected, chips toggle normally: click adds, click again
+ * removes, and the selection never drops to empty.
  */
 export function DevicePicker({
   devices,
@@ -25,6 +32,12 @@ export function DevicePicker({
   const allSelected =
     selectedIds.length === devices.length && devices.length > 0;
   const toggle = (deviceId: number): void => {
+    if (allSelected) {
+      // All -> one: narrow, don't toggle. Toggling off from here is
+      // what made a click feel like it selected every other device.
+      onChange([deviceId]);
+      return;
+    }
     if (selectedIds.includes(deviceId)) {
       const next = selectedIds.filter((d) => d !== deviceId);
       // never leave the selection empty: keep at least one device

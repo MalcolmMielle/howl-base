@@ -24,6 +24,20 @@ class Settings(BaseSettings):
     base_url: str = ""
     # Sent when the app runs behind a reverse proxy (Fly/Railway).
     forwarded_allow_ips: str = ""
+    # Billing: "" = fake provider (no network, dev/tests), "mollie"
+    # for real payments.
+    payment_provider: str = ""
+    mollie_api_key: str = ""
+    pro_price: str = "5.00"
+    pro_currency: str = "EUR"
+    # Audio storage: "" = local disk under the DB folder, "r2" for
+    # Cloudflare R2 (S3-compatible) behind SigV4 presigned URLs.
+    audio_storage: str = ""
+    r2_account_id: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    r2_bucket: str = ""
+    r2_public_base: str = ""
     model_config = {"env_prefix": "BARK_CLOUD_"}
 
 

@@ -10,6 +10,9 @@ single sqlite3.Connection shared across threads corrupts cursor state
 several reads in parallel. Connections are therefore per-thread,
 opened lazily against the same file, with WAL so readers never block
 the writer and a busy timeout for write contention.
+
+The schema itself is versioned and migrated by
+`bark_monitor_cloud.schema` (see its version log).
 """
 
 from __future__ import annotations
@@ -19,50 +22,15 @@ from datetime import datetime, timezone
 import sqlite3
 import threading
 
+from bark_monitor_cloud.schema import apply_schema
 
-from bark_events import EVENTS_TABLE_TENANT
+# The schema is versioned in schema.py: v1 = the 2a/2b layout, v2 =
+# 2c billing/retention/audio tables. The events table itself comes from
+# the shared bark-events package (tenant variant: device scope +
+# ingest dedup UNIQUE); day_totals is NOT stored — the cloud derives
+# day totals from the verified events on read, so dashboard numbers
+# stay recomputable from the chain.
 
-# Account-side tables. The events table itself comes from the shared
-# bark-events package (tenant variant: device scope + ingest dedup
-# UNIQUE). day_totals is NOT stored: the cloud derives day totals
-# from the verified events on read (``day_totals_from_events``), so
-# dashboard numbers are recomputable from the chain. A device can
-# push the same day repeatedly; only the dedup'd events land.
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS users (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    email      TEXT NOT NULL UNIQUE,
-    tier       TEXT NOT NULL DEFAULT 'free',
-    created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS devices (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    name          TEXT NOT NULL,
-    device_token  TEXT NOT NULL UNIQUE,
-    pairing_code  TEXT UNIQUE,
-    device_uid    TEXT UNIQUE,
-    acked_event_id INTEGER NOT NULL DEFAULT 0,
-    created_at    TEXT NOT NULL
-);
-
-{events_table}
-
-CREATE TABLE IF NOT EXISTS consents (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    device_id   INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
-    audio_consent INTEGER NOT NULL DEFAULT 0,
-    granted_at  TEXT,
-    withdrawn_at TEXT
-);
-CREATE TABLE IF NOT EXISTS magic_links (
-    token      TEXT PRIMARY KEY,
-    email      TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    expires_at TEXT NOT NULL
-);
-""".format(events_table=EVENTS_TABLE_TENANT)
 
 def utcnow() -> datetime:
     return datetime.now(tz=timezone.utc)
@@ -83,7 +51,7 @@ class ThreadLocalDb:
         self._local = threading.local()
         # Schema is applied once, up front, on this main connection.
         main = self._new_connection()
-        main.executescript(SCHEMA)
+        self.schema_version = apply_schema(main)
         main.commit()
 
     def _new_connection(self) -> sqlite3.Connection:

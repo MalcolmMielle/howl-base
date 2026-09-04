@@ -30,6 +30,36 @@ export interface Integrity {
   head_hash: string | null;
 }
 
+export interface Me {
+  email: string;
+  tier: "free" | "pro";
+  max_devices: number;
+  history_days: number;
+  pdfs_per_month: number;
+}
+
+export interface Subscription {
+  provider: string;
+  provider_ref: string;
+  status: string;
+  current_period_end: string;
+}
+
+export interface BillingMe {
+  tier: "free" | "pro";
+  max_devices: number;
+  history_days: number;
+  pdfs_per_month: number;
+  price: { amount: string; currency: string };
+  subscription: Subscription | null;
+}
+
+export interface CheckoutResponse {
+  checkout_url: string;
+  payment_ref: string;
+  amount: string;
+  currency: string;
+}
 export class ApiError extends Error {
   status: number;
 
@@ -137,3 +167,13 @@ export const activities = (
 
 export const integrity = (deviceIds: DeviceIds): Promise<Integrity> =>
   request(`/api/integrity?${deviceIdsQuery(deviceIds)}`);
+
+export const me = (): Promise<Me> => request("/api/me");
+
+export const billingMe = (): Promise<BillingMe> => request("/billing/me");
+
+export const startCheckout = (): Promise<CheckoutResponse> =>
+  request<CheckoutResponse>("/billing/checkout", { method: "POST" });
+
+export const cancelSubscription = (): Promise<{ status: string; tier: string }> =>
+  request("/billing/cancel", { method: "POST" });

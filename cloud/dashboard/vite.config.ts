@@ -17,6 +17,11 @@ export default defineConfig({
       "/auth": process.env.VITE_API_TARGET ?? "http://127.0.0.1:8000",
       "/api": process.env.VITE_API_TARGET ?? "http://127.0.0.1:8000",
       "/devices": process.env.VITE_API_TARGET ?? "http://127.0.0.1:8000",
+      // Billing (2c): /billing/me, /billing/checkout, ... — and the
+      // simulated checkout page the fake provider serves.
+      "/billing": process.env.VITE_API_TARGET ?? "http://127.0.0.1:8000",
+      // Device pushes (ingest router) used by the pairing flow.
+      "/ingest": process.env.VITE_API_TARGET ?? "http://127.0.0.1:8000",
     },
   },
 });

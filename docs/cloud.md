@@ -113,6 +113,17 @@ port — often a leftover server. Find it with `ss -tlnp | grep :8000`
 | `BARK_CLOUD_SMTP_FROM` | From: address for the emails | `bark monitor <noreply@…>` |
 | `BARK_CLOUD_BASE_URL` | Origin for links in emails | unset: request host |
 | `BARK_CLOUD_FORWARDED_ALLOW_IPS` | Proxy trust for `X-Forwarded-For` | unset |
+| `BARK_CLOUD_FREE_TIER_RETENTION_DAYS` | Free-tier history window in days; `0` keeps everything | `0` (disabled) |
+| `BARK_CLOUD_PAYMENT_PROVIDER` | `mollie` for real payments | unset: in-process fake |
+| `BARK_CLOUD_MOLLIE_API_KEY` | Mollie API key (`live_…` or `test_…`) | unset |
+| `BARK_CLOUD_PRO_PRICE` | Pro subscription price | `5.00` |
+| `BARK_CLOUD_PRO_CURRENCY` | Price currency | `EUR` |
+| `BARK_CLOUD_AUDIO_STORAGE` | `r2` to store recordings in Cloudflare R2 | unset: local disk |
+| `BARK_CLOUD_R2_ACCOUNT_ID` | R2 account id | unset |
+| `BARK_CLOUD_R2_ACCESS_KEY_ID` | R2 token access key id | unset |
+| `BARK_CLOUD_R2_SECRET_ACCESS_KEY` | R2 token secret | unset |
+| `BARK_CLOUD_R2_BUCKET` | R2 bucket name | unset |
+| `BARK_CLOUD_R2_PUBLIC_BASE` | Custom R2 endpoint domain | unset: `<account>.r2.cloudflarestorage.com` |
 
 `BARK_CLOUD_SMTP_URL` picks its TLS mode from the port and an optional
 `?tls=` query: `starttls` on 587 (default), `ssl` on 465, `?tls=none`
@@ -165,6 +176,93 @@ Then sign in from the dashboard with that email. Re-running wipes and
 re-seeds the account's devices. There is also a full-API smoke journey
 in `cloud/scripts/e2e_dashboard.py` (shell served, sign-in, device,
 push, dashboard reads).
+
+## Plans and billing (2c)
+
+There are two tiers, and every limit is enforced server-side:
+
+| | free | pro |
+|---|---|---|
+| Devices | 1 | 10 |
+| Cloud history | 7 days | 10 years |
+| Evidence PDFs | 2 / month | 40 / month |
+
+Your tier lives in `users.tier` and is flipped **only** by billing
+events (checkout paid, subscription canceled) — there is no API to
+set it by hand. When a free account hits the device limit, creating
+another returns `402` with an upgrade hint; the dashboard shows the
+same numbers from `GET /api/me`.
+
+Payments run behind a `PaymentProvider` interface
+(`bark_monitor_cloud/payments.py`):
+
+- **fake** (default): an in-memory provider with no network. The
+  checkout URL points at `/billing/fake/pay/<ref>` on the server
+  itself, which renders a small **simulated checkout page** — like
+  Mollie's hosted checkout, minus money. Click Pay and the payment
+  flips to paid, running the exact same event handling a real webhook
+  would. This is how you try pro mode without subscribing: Upgrade →
+  Pay → you're back on the dashboard as pro (Cancel subscription
+  drops you to free again). Test suite and dev server use it too.
+- **mollie**: the real thing (`BARK_CLOUD_PAYMENT_PROVIDER=mollie` +
+  `BARK_CLOUD_MOLLIE_API_KEY`). Checkout creates a customer and a
+  first payment; the webhook (`POST /billing/webhook`, form-encoded
+  `id=<payment_ref>` like Mollie sends) re-fetches the payment and
+  activates the subscription on `paid`. Unknown payment refs are
+  answered `200 {"status": "ignored"}` so Mollie stops retrying.
+
+Cancel from the dashboard cancels at the provider and drops the
+account back to free; no proration, the limits simply re-apply.
+
+## Retention (free-tier history)
+
+The 7-day free history is enforced on the cloud mirror only — the
+device store always keeps everything. With
+`BARK_CLOUD_FREE_TIER_RETENTION_DAYS` set (self-hosters: leave it `0`
+to keep everything), every event push also prunes that user's events
+older than the window.
+
+Deleting events from a hash chain would normally break verification,
+so the pruner records a **chain anchor** per device: the hash the
+first surviving event chains from. Verification (ingest segment
+checks and the dashboard integrity endpoint) starts from the anchor
+instead of true genesis, so a pruned account still shows
+`verified: true` — honest meaning: *the retained chain verifies*.
+
+Two consequences worth knowing:
+
+- Re-pushing old events after a prune is fine: the cloud verifies the
+  suffix that extends its head and skips the rest.
+- The overlap a device re-sends must still hash-verify on its own;
+  tampering with pruned history is rejected just the same.
+
+## Audio (FLAC, consent-gated)
+
+Audio upload is **opt-in per device** (GDPR): the consent toggle on
+the Devices page, off by default. The flow:
+
+1. The device converts its WAV recordings to **FLAC** (lossless,
+   roughly half the size) and asks the cloud where to PUT it
+   (`POST /ingest/audio-url`, keyed by the activity event's chain
+   hash).
+2. Without consent the cloud answers `403` and the device marks the
+   recording done locally — it never retries, so an opted-out device
+   does not spam the server.
+3. With consent, the upload goes to whichever storage is configured:
+
+   - **local disk** (default): files under `<db dir>/audio/`, served
+     by the authenticated `/api/audio/<device>/<hash>` route.
+   - **Cloudflare R2** (`BARK_CLOUD_AUDIO_STORAGE=r2` + the four
+     `BARK_CLOUD_R2_*` settings): the device gets a SigV4-presigned
+     PUT URL (15 min) and uploads **directly to the bucket** — the
+     bytes never pass through the app. Downloads redirect to a
+     presigned GET.
+
+4. Withdrawing consent deletes every stored recording for that
+   device, rows and bytes. Deleting the device does the same.
+
+The presigned URLs are computed with a stdlib-only SigV4
+implementation (no AWS SDK); R2 speaks the S3 dialect.
 
 ## Deleting your data
 
