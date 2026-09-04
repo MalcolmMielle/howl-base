@@ -1,13 +1,9 @@
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
-  billingMe,
-  cancelSubscription,
   createDevice,
   deleteDevice,
   setAudioConsent,
-  startCheckout,
-  type BillingMe,
   type DeviceOut,
 } from "./api";
 
@@ -18,110 +14,6 @@ interface DevicesProps {
   onCreated: (id: number) => void;
 }
 
-/** The plan card: upgrade CTA on free, subscription management on pro. */
-function BillingCard({ onChanged }: { onChanged: () => void }): ReactNode {
-  const [billing, setBilling] = useState<BillingMe | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const refresh = (): void => {
-    billingMe()
-      .then(setBilling)
-      .catch(() => setBilling(null));
-  };
-
-  useEffect(refresh, []);
-
-  if (billing === null) {
-    return null; // loading or signed out
-  }
-
-  const upgrade = async (): Promise<void> => {
-    setBusy(true);
-    setError(null);
-    try {
-      const { checkout_url } = await startCheckout();
-      window.location.href = checkout_url;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Checkout failed");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const cancel = async (): Promise<void> => {
-    setBusy(true);
-    setError(null);
-    try {
-      await cancelSubscription();
-      refresh();
-      onChanged();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Cancel failed");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const price = `${billing.price.amount} ${billing.price.currency}/month`;
-
-  if (billing.tier === "free") {
-    return (
-      <div className="card billing">
-        <h3>Free plan</h3>
-        <p className="fine">
-          {billing.max_devices} device · {billing.history_days}-day history ·{" "}
-          {billing.pdfs_per_month} PDFs/month.
-        </p>
-        <p>
-          Upgrade to pro: 10 devices, 10-year history, 40 PDFs/month — {price}.
-        </p>
-        <button
-          type="button"
-          className="primary"
-          onClick={upgrade}
-          disabled={busy}
-        >
-          {busy ? "…" : `Upgrade to pro (${price})`}
-        </button>
-        {error !== null && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="card billing pro">
-      <h3>Pro plan ✓</h3>
-      <p className="fine">
-        {billing.max_devices} devices · {billing.history_days}-day history ·{" "}
-        {billing.pdfs_per_month} PDFs/month.
-      </p>
-      {billing.subscription !== null && (
-        <p className="fine">
-          Active until {new Date(billing.subscription.current_period_end).toLocaleDateString()}{" "}
-          · {price}.
-        </p>
-      )}
-      <button
-        type="button"
-        className="danger subtle"
-        onClick={cancel}
-        disabled={busy}
-      >
-        Cancel subscription (back to free)
-      </button>
-      {error !== null && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
 
 export function Devices({
   devices,
@@ -133,6 +25,8 @@ export function Devices({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+  // Per-device expand/collapse; unset defaults to expanded.
+  const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [showAdd, setShowAdd] = useState(false);
   const [location, setLocation] = useState("");
   const [recordAudio, setRecordAudio] = useState(false);
@@ -202,9 +96,6 @@ export function Devices({
           + Add device
         </button>
       </div>
-
-      <BillingCard onChanged={onChanged} />
-
       {showAdd && (
         <div className="modal-overlay" onClick={() => setShowAdd(false)}>
           <div
@@ -283,91 +174,134 @@ export function Devices({
         </div>
       ) : (
         <ul className="device-list">
-          {devices.map((device) => (
-            <li
-              key={device.id}
-              className={
-                selectedIds.includes(device.id)
-                  ? "card device selected"
-                  : "card device"
-              }
-            >
-              <div className="device-head">
-                <h3>{device.name}</h3>
-                {device.pairing_code !== null && (
-                  <span className="badge pairing">awaiting pairing</span>
-                )}
-              </div>
-
-              {device.pairing_code !== null ? (
-                <div className="pairing">
-                  <p>
-                    Pair this device by running, on the device:
-                  </p>
-                  <pre>
-                    <code>
-                      bark-monitor-cloud-pair \{"\n"}  --pairing-code{" "}
-                      {device.pairing_code}
-                    </code>
-                  </pre>
-                  <p className="fine">
-                    The code works once and expires in 60 minutes.
-                  </p>
-                </div>
-              ) : (
-                <p className="fine ok">
-                  Paired ✓ — mirroring events.
-                  {selectedIds.includes(device.id) && " Included in the dashboard stats."}
-                </p>
-              )}
-
-              <div className="consent">
-                <label className="switch">
-                  <input
-                    type="checkbox"
-                    checked={device.audio_consent}
-                    onChange={() => toggleConsent(device)}
-                    disabled={busy}
-                    aria-label={`Audio upload consent for ${device.name}`}
-                  />
-                  <span>Upload audio recordings</span>
-                </label>
-                <p className="fine">
-                  Off by default: audio stays on the device. Turning this on
-                  lets the cloud store recordings for this device; turning it
-                  off deletes all stored audio.
-                </p>
-              </div>
-
-              {confirmDelete === device.id ? (
-                <div className="confirm">
-                  <p>
-                    Delete <strong>{device.name}</strong> and all its mirrored
-                    events? This cannot be undone.
-                  </p>
-                  <button
-                    type="button"
-                    className="danger"
-                    onClick={() => remove(device.id)}
-                    disabled={busy}
-                  >
-                    Yes, delete everything
-                  </button>
-                  <button type="button" onClick={() => setConfirmDelete(null)}>
-                    Keep it
-                  </button>
-                </div>
-              ) : (
+          {devices.map((device) => {
+            const open = expanded[device.id] ?? true;
+            const selected = selectedIds.includes(device.id);
+            return (
+              <li
+                key={device.id}
+                className={`card device${open ? " open" : ""}${
+                  selected ? " selected" : ""
+                }`}
+              >
                 <button
                   type="button"
-                  className="danger subtle"
-                  onClick={() => setConfirmDelete(device.id)}
+                  className="device-head"
+                  aria-expanded={open}
+                  aria-controls={`device-body-${device.id}`}
+                  onClick={() =>
+                    setExpanded((prev) => ({ ...prev, [device.id]: !open }))
+                  }
                 >
-                  Delete device…
+                  <span className="device-heading">
+                    <h3>{device.name}</h3>
+                    <span className="device-sub">
+                      <span
+                        className={`dot ${
+                          device.pairing_code === null ? "paired" : "pending"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      {device.pairing_code === null
+                        ? "Paired · mirroring events"
+                        : "Waiting to pair"}
+                    </span>
+                  </span>
+                  <span className="device-badges">
+                    {selected && (
+                      <span className="badge in-stats">in stats</span>
+                    )}
+                    {device.pairing_code !== null && (
+                      <span className="badge pairing">awaiting pairing</span>
+                    )}
+                  </span>
+                  <span className="chevron" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="14" height="14">
+                      <path
+                        d="M4 6l4 4 4-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
                 </button>
-              )}
-            </li>
-          ))}
+
+                <div
+                  className="device-body-wrap"
+                  id={`device-body-${device.id}`}
+                >
+                  <div className="device-body">
+                    {device.pairing_code !== null && (
+                      <div className="pairing">
+                        <p>Pair this device by running, on the device:</p>
+                        <pre>
+                          <code>
+                            bark-monitor-cloud-pair \{"\n"}  --pairing-code{" "}
+                            {device.pairing_code}
+                          </code>
+                        </pre>
+                        <p className="fine">
+                          The code works once and expires in 60 minutes.
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="consent">
+                      <label className="switch">
+                        <input
+                          type="checkbox"
+                          checked={device.audio_consent}
+                          onChange={() => toggleConsent(device)}
+                          disabled={busy}
+                          aria-label={`Audio upload consent for ${device.name}`}
+                        />
+                        <span>Upload audio recordings</span>
+                      </label>
+                      <p className="fine">
+                        Off by default: audio stays on the device. Turning this
+                        on lets the cloud store recordings for this device;
+                        turning it off deletes all stored audio.
+                      </p>
+                    </div>
+
+                    {confirmDelete === device.id ? (
+                      <div className="confirm">
+                        <p>
+                          Delete <strong>{device.name}</strong> and all its
+                          mirrored events? This cannot be undone.
+                        </p>
+                        <button
+                          type="button"
+                          className="danger"
+                          onClick={() => remove(device.id)}
+                          disabled={busy}
+                        >
+                          Yes, delete everything
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(null)}
+                        >
+                          Keep it
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="danger subtle"
+                        onClick={() => setConfirmDelete(device.id)}
+                      >
+                        Delete device…
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

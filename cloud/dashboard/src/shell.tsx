@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { me as fetchMe, storedToken, storeToken, type Me } from "./api";
+import { storedToken, storeToken, type Me } from "./api";
 
-export type View = "landing" | "verify" | "today" | "history" | "devices";
-
+export type View = "landing" | "verify" | "today" | "history" | "devices" | "billing";
 interface ViewLink {
   view: View;
   label: string;
@@ -13,6 +12,7 @@ const NAV_LINKS: ViewLink[] = [
   { view: "today", label: "Today" },
   { view: "history", label: "History" },
   { view: "devices", label: "Devices" },
+  { view: "billing", label: "Subscription" },
 ];
 
 const EMAIL_KEY = "bark-cloud-email";
@@ -26,6 +26,7 @@ export function currentView(): View {
     case "today":
     case "history":
     case "devices":
+    case "billing":
       return hash;
     default:
       return storedToken() === null ? "landing" : "today";
@@ -82,44 +83,15 @@ export function useAuth(): AuthState {
   return { signedIn: email !== null, email, signOut, onVerified };
 }
 
-/** The signed-in user's tier, for the header badge and gating hints.
- *
- * Null while loading (or signed out): the badge stays hidden rather
- * than flashing "free" at a pro user.
- */
-export function useTier(): Me | null {
-  const [me, setMe] = useState<Me | null>(null);
-
-  useEffect(() => {
-    if (storedToken() === null) {
-      setMe(null);
-      return;
-    }
-    let alive = true;
-    fetchMe()
-      .then((body: Me): void => {
-        if (alive) {
-          setMe(body);
-        }
-      })
-      .catch(() => undefined);
-    return (): void => {
-      alive = false;
-    };
-  }, []);
-
-  return me;
-}
-
 interface ShellProps {
   auth: AuthState;
   view: View;
+  me: Me | null;
   children: ReactNode;
 }
 
-export function Shell({ auth, view, children }: ShellProps): ReactNode {
+export function Shell({ auth, view, me, children }: ShellProps): ReactNode {
   const signedIn = auth.signedIn;
-  const me = useTier();
   return (
     <div className="shell">
       <header className="topbar">
@@ -132,23 +104,21 @@ export function Shell({ auth, view, children }: ShellProps): ReactNode {
         </a>
         {signedIn ? (
           <nav className="nav">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.view}
-                href={`#/${link.view}`}
-                className={view === link.view ? "nav-link active" : "nav-link"}
-              >
-                {link.label}
-              </a>
-            ))}
-            {me !== null && (
-              <span
-                className={me.tier === "pro" ? "badge tier pro" : "badge tier"}
-                title={`Plan: ${me.tier} — ${me.max_devices} device(s), ${me.history_days}-day history`}
-              >
-                {me.tier === "pro" ? "pro" : "free"}
-              </span>
-            )}
+            {NAV_LINKS.map((link) => {
+              const label =
+                link.view === "billing" && me
+                  ? `${link.label} • ${me.tier === "pro" ? "Pro" : "Free"}`
+                  : link.label;
+              return (
+                <a
+                  key={link.view}
+                  href={`#/${link.view}`}
+                  className={view === link.view ? "nav-link active" : "nav-link"}
+                >
+                  {label}
+                </a>
+              );
+            })}
             <button type="button" className="sign-out" onClick={auth.signOut}>
               Sign out
             </button>

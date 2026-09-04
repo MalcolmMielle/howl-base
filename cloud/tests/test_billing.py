@@ -59,7 +59,7 @@ class TestTierGating:
         assert body["tier"] == "free"
         assert body["max_devices"] == 1
         assert body["history_days"] == 7
-        assert body["pdfs_per_month"] == 2
+        assert body["pdfs_per_month"] == 1
 
 
 class TestBillingLifecycle:

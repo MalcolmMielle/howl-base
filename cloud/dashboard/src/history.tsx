@@ -34,7 +34,7 @@ export function History({ devices, selectedIds, onChange }: HistoryProps): React
   const [dayTotals, setDayTotals] = useState<Record<string, number> | null>(null);
   const [chain, setChain] = useState<Integrity | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [range, setRange] = useState(7);
+  const [range, setRange] = useState(30);
   const [reloadKey, setReloadKey] = useState(0);
 
   const selectionKey = useMemo(
@@ -99,9 +99,9 @@ export function History({ devices, selectedIds, onChange }: HistoryProps): React
     selectedIds.length === devices.length
       ? null
       : devices
-          .filter((d) => selectedIds.includes(d.id))
-          .map((d) => d.name)
-          .join(", ");
+        .filter((d) => selectedIds.includes(d.id))
+        .map((d) => d.name)
+        .join(", ");
 
   const maxSeconds = series === null ? 1 : Math.max(1, ...series.map((s) => s.seconds));
   const totalSeconds =

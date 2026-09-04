@@ -234,7 +234,7 @@ def checkout(
             amount=settings.pro_price,
             currency=settings.pro_currency,
             description="bark monitor pro subscription",
-            redirect_url=f"{base}/#/devices",
+            redirect_url=f"{base}/#/billing",
             webhook_url=f"{base}/billing/webhook",
             customer_id=user.get("mollie_customer_id"),
         )
@@ -344,7 +344,7 @@ def fake_pay(
         connection, provider, provider.handle_webhook({"id": payment_ref})
     ) is None:
         raise HTTPException(status_code=404, detail="unknown payment")
-    return RedirectResponse(url="/#/devices", status_code=303)
+    return RedirectResponse(url="/#/billing", status_code=303)
 
 
 def _fake_checkout_html(ref: str, amount: str, currency: str) -> str:
@@ -386,7 +386,7 @@ def _fake_checkout_html(ref: str, amount: str, currency: str) -> str:
     <h1>bark monitor pro</h1>
     <p class="tag">Simulated checkout — no money moves.</p>
     <dl>
-      <dt>Plan</dt><dd>pro (10 devices · 10-year history · 40 PDFs/month)</dd>
+      <dt>Plan</dt><dd>pro (10 devices · 90-day history · 40 PDFs/month)</dd>
       <dt>Amount</dt><dd id="amount">{amount} {currency}/month</dd>
       <dt>Payment ref</dt><dd><code>{ref}</code></dd>
     </dl>

@@ -362,22 +362,155 @@ button.danger.subtle {
   box-shadow: 0 0 0 1px var(--orange);
 }
 
-.device.selected .device-head h3::after {
-  content: " · in stats";
-  color: var(--orange);
-  font-size: 0.8rem;
-  font-weight: 500;
+/* Collapsible device cards: the header toggles the body. */
+.card.device {
+  padding: 0;
+  overflow: hidden;
 }
 
 .device-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  border-radius: 0;
+  background: none;
+  border: none;
+  border-bottom: 1px solid transparent;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  transition:
+    background 0.15s ease,
+    border-color 0.2s ease;
 }
 
-.device-head h3 {
+.device-head:hover {
+  background: var(--bg);
+}
+
+.device-head:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+
+.device.open .device-head {
+  border-bottom-color: #e0d6cb;
+}
+
+.device-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.device-heading h3 {
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-sub {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.device-sub .dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+
+.device-sub .dot.paired {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(27, 94, 32, 0.14);
+}
+
+.device-sub .dot.pending {
+  background: #d99a00;
+  box-shadow: 0 0 0 3px rgba(217, 154, 0, 0.16);
+}
+
+.device-badges {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.badge.in-stats {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.device-head .chevron {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f1ece7;
+  color: var(--muted);
+  transition:
+    transform 0.2s ease,
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.device-head:hover .chevron,
+.device-head:focus-visible .chevron {
+  background: var(--orange);
+  color: #fff;
+}
+
+.device:not(.open) .chevron {
+  transform: rotate(-90deg);
+}
+
+/* The body collapses via the 0fr → 1fr grid trick; block padding on
+   .device-body itself would stop the row collapsing to zero. */
+.device-body-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.3s ease,
+    visibility 0.3s;
+}
+
+.device.open .device-body-wrap {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+.device-body {
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: 1.25rem;
+}
+
+.device-body > :first-child {
+  margin-top: 1rem;
+}
+
+.device-body > :last-child {
+  margin-bottom: 1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-body-wrap,
+  .device-head,
+  .device-head .chevron {
+    transition: none;
+  }
 }
 
 .badge {
@@ -402,9 +535,7 @@ button.danger.subtle {
 }
 
 .consent {
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px dashed #e0d6cb;
+  margin-top: 1.25rem;
 }
 
 .switch {
