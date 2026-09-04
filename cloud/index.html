@@ -712,6 +712,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#changing-ports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changing ports
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#environment-variables" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -915,6 +926,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#changing-ports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changing ports
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#environment-variables" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1054,6 +1076,25 @@ python -m bark_monitor_cloud 0.0.0.0 8080  # custom host/port
 </code></pre>
 <p>The <code>PORT</code> environment variable is honoured as the default port (handy
 for PaaS deploys). <code>uvicorn bark_monitor_cloud.main:app</code> works too.</p>
+<h3 id="changing-ports">Changing ports</h3>
+<p>The backend port, three ways (all equivalent):</p>
+<pre><code class="language-bash">python -m bark_monitor_cloud 127.0.0.1 8001   # positional [host] [port]
+PORT=8001 python -m bark_monitor_cloud         # env var
+uvicorn bark_monitor_cloud.main:app --port 8001  # uvicorn's own flag
+</code></pre>
+<p>While hacking on the dashboard (<code>npm run dev</code>), the frontend and the
+backend are two processes, so there are two ports:</p>
+<pre><code class="language-bash">npm run dev -- --port 5174                       # the Vite dev server
+VITE_API_TARGET=http://127.0.0.1:8001 npm run dev  # proxy → backend on 8001
+</code></pre>
+<p>The <code>--</code> before <code>--port</code> is npm's separator: without it npm swallows
+the flag. <code>VITE_API_TARGET</code> tells the dev proxy where the API lives
+(default <code>http://127.0.0.1:8000</code>) — set it whenever the backend is not
+on 8000, or <code>npm run dev</code> will proxy into the void. The built bundle
+has no such problem: <code>dist/</code> is served same-origin by the backend.</p>
+<p><code>[Errno 98] address already in use</code> means another process owns the
+port — often a leftover server. Find it with <code>ss -tlnp | grep :8000</code>
+(kill by the reported pid) or just pick another port.</p>
 <h3 id="environment-variables">Environment variables</h3>
 <table>
 <thead>
@@ -1109,8 +1150,9 @@ the server terminal:</p>
 and expires after 30 minutes. With SMTP configured the same link
 arrives by email and the dashboard says so.</p>
 <p>The dashboard itself is a separate Vite dev server while hacking on the
-UI (<code>npm run dev</code> inside <code>cloud/dashboard/</code>, proxying API calls to
-<code>127.0.0.1:8000</code>) — details in the dashboard README.</p>
+UI (<code>npm run dev</code> inside <code>cloud/dashboard/</code>, proxying API calls to the
+backend) — ports and the proxy target are covered in
+<a href="../cloud/dashboard/README.md#develop">the dashboard README</a>.</p>
 <h3 id="secrets-and-sessions">Secrets and sessions</h3>
 <p>Session tokens are JWTs signed with <code>BARK_CLOUD_SECRET_KEY</code>. Without
 it, a random key is generated <strong>once per process</strong>: sessions work
