@@ -3,12 +3,15 @@
 The app never talks to Mollie directly — it talks to
 `PaymentProvider`. Two implementations:
 
-- `MollieProvider`: the real thing. Speaks the Mollie Payments API v2
-  (REST + Bearer token) via httpx, no SDK. The subscription flow:
-  a first ``sequenceType=first`` payment (which creates the customer
-  mandate), then a subscription on that customer; the webhook reports
-  later events. The provider itself is stateless — the cloud app
-  persists the Mollie customer id on the user row.
+- `MollieProvider`: the real thing, on Mollie's official Python SDK
+  (`mollie-api-py`; Speakeasy-generated, httpx + pydantic). The
+  subscription flow: a first ``sequenceType=first`` payment (which
+  creates the customer mandate), then a subscription on that customer;
+  the webhook reports later events. The provider itself is stateless —
+  the cloud app persists the Mollie customer id on the user row.
+  Customer-scoped subscription endpoints (cancel/get) are the SDK's
+  job: it encodes the ``/customers/{id}/subscriptions`` URL topology
+  so this file cannot get it wrong.
 - `FakeProvider`: no network, table-driven state machine. Tests, local
   dev and the "no billing configured" mode use it: checkout returns a
   local URL, and hitting ``/billing/fake/pay/<ref>`` flips the state
@@ -17,6 +20,11 @@ The app never talks to Mollie directly — it talks to
 The interface is deliberately tiny: checkout, subscribe, status,
 cancel, webhook. Anything else (refunds, coupons, plan changes) stays
 outside the cloud app until needed.
+
+All SDK errors (`APIError`, `ErrorResponse`, `NoResponseError`,
+`ResponseValidationError`) map to `PaymentError` at this seam, so the
+routers see one failure type — a provider outage surfaces as a clean
+502, never a stack trace.
 """
 
 from __future__ import annotations
@@ -24,12 +32,18 @@ from __future__ import annotations
 import uuid
 from typing import Any, Protocol
 
-import httpx
+from mollie import ClientSDK
+from mollie.models import (
+    Amount,
+    EntityCustomer,
+    PaymentRequest,
+    Security,
+    SubscriptionRequest,
+)
+from mollie.models.sequence_type import SequenceType
+from mollie.utils import RetryConfig
 
 from bark_monitor_cloud.config import get_settings
-
-MOLLIE_API = "https://api.mollie.com/v2"
-
 
 class PaymentError(Exception):
     """The provider refused or the provider call failed."""
@@ -71,11 +85,23 @@ class PaymentProvider(Protocol):
     def payment_status(self, payment_ref: str) -> dict[str, Any]:
         """Fetch one payment: at least ``status``/``amount``/``currency``."""
 
-    def subscription_status(self, subscription_ref: str) -> dict[str, Any]:
-        """Fetch one subscription: at least ``status``."""
+    def subscription_status(
+        self, customer_id: str, subscription_ref: str
+    ) -> dict[str, Any]:
+        """Fetch one subscription: at least ``status``.
 
-    def cancel_subscription(self, subscription_ref: str) -> dict[str, Any]:
-        """Cancel a subscription at the provider."""
+        Customer-scoped: Mollie has no top-level subscription GET.
+        """
+
+    def cancel_subscription(
+        self, customer_id: str, subscription_ref: str
+    ) -> dict[str, Any]:
+        """Cancel a subscription at the provider.
+
+        Customer-scoped: Mollie cancels via
+        ``/customers/{customerId}/subscriptions/{id}`` — a top-level
+        DELETE would 404 and keep the customer billed.
+        """
 
     def handle_webhook(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Interpret a provider webhook POST.
@@ -94,44 +120,66 @@ class PaymentProvider(Protocol):
 
 
 class MollieProvider:
-    """PaymentProvider over the Mollie Payments API v2.
+    """PaymentProvider on Mollie's official Python SDK (`mollie-api-py`).
 
     Credentials: ``BARK_CLOUD_MOLLIE_API_KEY`` (live_* or test_*).
-    Every call goes through ``_request``, which maps transport and
-    HTTP errors to PaymentError so a provider outage surfaces as a
-    clean 502, never a stack trace.
+    One ``ClientSDK`` per provider instance, configured fail-fast:
+    no retries and a per-request timeout, so a Mollie outage surfaces
+    as one clean PaymentError instead of long retry backoffs on a
+    request thread. Every SDK exception type is mapped in ``_call``.
     """
 
     name = "mollie"
 
-    def __init__(self, api_key: str | None = None, timeout: float = 10.0) -> None:
-        self._api_key = api_key or get_settings().mollie_api_key
-        if not self._api_key:
+    def __init__(
+        self,
+        api_key: str | None = None,
+        timeout_ms: int = 10_000,
+        client: Any = None,
+    ) -> None:
+        key = api_key or get_settings().mollie_api_key
+        if not key:
             raise PaymentError("Mollie selected but BARK_CLOUD_MOLLIE_API_KEY unset")
-        self._timeout = timeout
+        self._sdk = ClientSDK(
+            security=Security(api_key=key),
+            # "none": a webhook/checkout thread must fail fast, not
+            # spend seconds in SDK backoff retries on a 5xx.
+            retry_config=RetryConfig(
+                strategy="none", backoff=None, retry_connection_errors=False
+            ),
+            timeout_ms=timeout_ms,
+            client=client,
+        )
 
-    def _request(
-        self, method: str, path: str, json: dict[str, Any] | None = None
-    ) -> dict[str, Any]:
+    @staticmethod
+    def _describe(error: Exception) -> str:
+        """One-line human summary of an SDK error for PaymentError."""
+        data = getattr(error, "data", None)  # ErrorResponse
+        if data is not None and getattr(data, "status", None):
+            return f"mollie {data.status} {data.title}: {data.detail}"
+        body = getattr(error, "body", None)
+        if body:
+            return f"mollie: {str(body)[:200]}"
+        return f"mollie: {error}"
+
+    @staticmethod
+    def _enum_value(value: Any) -> str:
+        """SDK statuses are str-mixin Enums; ``str()`` on those yields
+        "PaymentResponseStatus.PAID", not "paid". Always take .value
+        (falling back for plain strings)."""
+        enum_value = getattr(value, "value", None)
+        return enum_value if isinstance(enum_value, str) else str(value)
+
+    def _call(self, operation: str, func: Any, *args: Any, **kwargs: Any) -> Any:
+        """Run one SDK call, mapping every failure to PaymentError."""
         try:
-            response = httpx.request(
-                method,
-                MOLLIE_API + path,
-                headers={
-                    "Authorization": f"Bearer {self._api_key}",
-                    "Content-Type": "application/json",
-                },
-                json=json,
-                timeout=self._timeout,
+            return func(*args, **kwargs)
+        except PaymentError:
+            raise
+        except Exception as error:  # SDK errors: ClientError subclasses et al.
+            raise PaymentError(f"{operation} failed: {self._describe(error)}") from (
+                error
             )
-        except httpx.HTTPError as error:
-            raise PaymentError(f"mollie unreachable: {error}") from error
-        if response.status_code >= 400:
-            raise PaymentError(
-                f"mollie {method} {path} -> {response.status_code}: "
-                f"{response.text[:200]}"
-            )
-        return response.json()
 
     def start_checkout(
         self,
@@ -144,25 +192,30 @@ class MollieProvider:
         customer_id: str | None = None,
     ) -> dict[str, Any]:
         if customer_id is None:
-            body = self._request(
-                "POST", "/customers", {"name": email, "email": email}
+            customer = self._call(
+                "mollie create customer",
+                self._sdk.customers.create,
+                entity_customer=EntityCustomer(name=email, email=email),
             )
-            customer_id = body["id"]
-        body = self._request(
-            "POST",
-            "/payments",
-            {
-                "amount": {"currency": currency, "value": amount},
-                "description": description,
-                "redirectUrl": redirect_url,
-                "webhookUrl": webhook_url,
-                "customerId": customer_id,
-                "sequenceType": "first",
-            },
+            customer_id = customer.id
+        payment = self._call(
+            "mollie create payment",
+            self._sdk.payments.create,
+            payment_request=PaymentRequest(
+                description=description,
+                amount=Amount(currency=currency, value=amount),
+                redirect_url=redirect_url,
+                webhook_url=webhook_url,
+                customer_id=customer_id,
+                sequence_type=SequenceType.FIRST,
+            ),
         )
+        checkout = payment.links.checkout
+        if checkout is None:
+            raise PaymentError("mollie payment without checkout link")
         return {
-            "checkout_url": body["_links"]["checkout"]["href"],
-            "payment_ref": body["id"],
+            "checkout_url": checkout.href,
+            "payment_ref": payment.id,
             "customer_id": customer_id,
         }
 
@@ -175,56 +228,72 @@ class MollieProvider:
         description: str,
         webhook_url: str,
     ) -> dict[str, Any]:
-        body = self._request(
-            "POST",
-            f"/customers/{customer_id}/subscriptions",
-            {
-                "amount": {"currency": currency, "value": amount},
-                "interval": interval,
-                "description": description,
-                "webhookUrl": webhook_url,
-            },
+        subscription = self._call(
+            "mollie create subscription",
+            self._sdk.subscriptions.create,
+            customer_id=customer_id,
+            subscription_request=SubscriptionRequest(
+                amount=Amount(currency=currency, value=amount),
+                interval=interval,
+                description=description,
+                webhook_url=webhook_url,
+            ),
         )
-        return {"subscription_ref": body["id"]}
+        return {"subscription_ref": subscription.id}
 
     def payment_status(self, payment_ref: str) -> dict[str, Any]:
-        body = self._request("GET", f"/payments/{payment_ref}")
+        payment = self._call(
+            "mollie get payment", self._sdk.payments.get, payment_id=payment_ref
+        )
         return {
-            "status": body["status"],
-            "amount": body["amount"]["value"],
-            "currency": body["amount"]["currency"],
+            "status": self._enum_value(payment.status),
+            "amount": payment.amount.value,
+            "currency": payment.amount.currency,
         }
 
-    def subscription_status(self, subscription_ref: str) -> dict[str, Any]:
-        body = self._request("GET", f"/subscriptions/{subscription_ref}")
-        return {"status": body["status"]}
+    def subscription_status(
+        self, customer_id: str, subscription_ref: str
+    ) -> dict[str, Any]:
+        subscription = self._call(
+            "mollie get subscription",
+            self._sdk.subscriptions.get,
+            customer_id=customer_id,
+            subscription_id=subscription_ref,
+        )
+        return {"status": self._enum_value(subscription.status)}
 
-    def cancel_subscription(self, subscription_ref: str) -> dict[str, Any]:
-        body = self._request("DELETE", f"/subscriptions/{subscription_ref}")
-        return {"status": body.get("status", "canceled")}
+    def cancel_subscription(
+        self, customer_id: str, subscription_ref: str
+    ) -> dict[str, Any]:
+        subscription = self._call(
+            "mollie cancel subscription",
+            self._sdk.subscriptions.cancel,
+            customer_id=customer_id,
+            subscription_id=subscription_ref,
+        )
+        return {"status": self._enum_value(subscription.status)}
 
     def handle_webhook(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Mollie POSTs ``id=<payment_ref>``; fetch and normalize."""
         payment_ref = str(payload.get("id", ""))
         if not payment_ref:
             raise PaymentError("mollie webhook without payment id")
-        payment = self._request("GET", f"/payments/{payment_ref}")
-        status = payment.get("status", "")
+        payment = self._call(
+            "mollie get payment", self._sdk.payments.get, payment_id=payment_ref
+        )
+        status = self._enum_value(payment.status)
         event_type = "payment.updated"
         if status == "paid":
             event_type = "payment.paid"
         elif status in ("canceled", "expired", "failed"):
             event_type = "payment.canceled"
-        subscription_ref: str | None = None
-        subscription_link = payment.get("_links", {}).get("subscription")
-        if isinstance(subscription_link, dict):
-            subscription_ref = subscription_link.get("id")
         return {
             "type": event_type,
             "payment_ref": payment_ref,
             "status": status,
-            "amount": payment["amount"]["value"],
-            "currency": payment["amount"]["currency"],
-            "subscription_ref": subscription_ref,
+            "amount": payment.amount.value,
+            "currency": payment.amount.currency,
+            "subscription_ref": payment.subscription_id,
         }
 
 
@@ -310,13 +379,17 @@ class FakeProvider:
         amount, currency = self.payment_amounts.get(payment_ref, ("5.00", "EUR"))
         return {"status": status, "amount": amount, "currency": currency}
 
-    def subscription_status(self, subscription_ref: str) -> dict[str, Any]:
+    def subscription_status(
+        self, customer_id: str, subscription_ref: str
+    ) -> dict[str, Any]:
         status = self.subscriptions.get(subscription_ref)
         if status is None:
             raise PaymentError(f"unknown fake subscription {subscription_ref}")
         return {"status": status}
 
-    def cancel_subscription(self, subscription_ref: str) -> dict[str, Any]:
+    def cancel_subscription(
+        self, customer_id: str, subscription_ref: str
+    ) -> dict[str, Any]:
         if subscription_ref not in self.subscriptions:
             raise PaymentError(f"unknown fake subscription {subscription_ref}")
         self.subscriptions[subscription_ref] = "canceled"

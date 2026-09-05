@@ -205,10 +205,16 @@ Payments run behind a `PaymentProvider` interface
   Pay → you're back on the dashboard as pro (Cancel subscription
   drops you to free again). Test suite and dev server use it too.
 - **mollie**: the real thing (`BARK_CLOUD_PAYMENT_PROVIDER=mollie` +
-  `BARK_CLOUD_MOLLIE_API_KEY`). Checkout creates a customer and a
-  first payment; the webhook (`POST /billing/webhook`, form-encoded
-  `id=<payment_ref>` like Mollie sends) re-fetches the payment and
-  activates the subscription on `paid`. Unknown payment refs are
+- **mollie**: the real thing (`BARK_CLOUD_PAYMENT_PROVIDER=mollie` +
+  `BARK_CLOUD_MOLLIE_API_KEY`), on Mollie's official Python SDK
+  (`mollie-api-py`) — the SDK owns the URL topology, including the
+  customer-scoped subscription endpoints. Checkout creates a customer
+  and a first payment; the webhook (`POST /billing/webhook`,
+  form-encoded `id=<payment_ref>` like Mollie sends) re-fetches the
+  payment and activates the subscription on `paid`. Cancel is
+  customer-scoped too: the user row's `mollie_customer_id` is looked
+  up and passed along. A missing customer id fails the cancel loudly
+  rather than silently keep billing. Unknown payment refs are
   answered `200 {"status": "ignored"}` so Mollie stops retrying.
 
 Cancel from the dashboard cancels at the provider and drops the

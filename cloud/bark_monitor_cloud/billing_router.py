@@ -125,9 +125,20 @@ def _deactivate(connection: Any, user_id: int, provider: Any) -> None:
         "SELECT * FROM subscriptions WHERE user_id = ? AND status = 'active'",
         (user_id,),
     ).fetchall()
+    customer_id = None
+    user_row = connection.execute(
+        "SELECT mollie_customer_id FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+    if user_row is not None:
+        customer_id = user_row["mollie_customer_id"]
     for row in rows:
+        if not customer_id:
+            # Subscriptions are customer-scoped at Mollie; without the
+            # customer id we cannot cancel there. Surface it loudly: a
+            # silent pass would keep charging the user.
+            raise PaymentError("cancel: missing mollie customer id")
         try:
-            provider.cancel_subscription(row["provider_ref"])
+            provider.cancel_subscription(customer_id, row["provider_ref"])
         except PaymentError:
             pass  # already canceled at the provider; mirror locally anyway
         connection.execute(
