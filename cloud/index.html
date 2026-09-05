@@ -772,6 +772,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#plans-and-billing-2c" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plans and billing (2c)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#retention-free-tier-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Retention (free-tier history)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#audio-flac-consent-gated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Audio (FLAC, consent-gated)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#deleting-your-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -986,6 +1019,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#plans-and-billing-2c" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plans and billing (2c)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#retention-free-tier-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Retention (free-tier history)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#audio-flac-consent-gated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Audio (FLAC, consent-gated)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#deleting-your-data" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1135,6 +1201,61 @@ port — often a leftover server. Find it with <code>ss -tlnp | grep :8000</code
 <td>Proxy trust for <code>X-Forwarded-For</code></td>
 <td>unset</td>
 </tr>
+<tr>
+<td><code>BARK_CLOUD_FREE_TIER_RETENTION_DAYS</code></td>
+<td>Free-tier history window in days; <code>0</code> keeps everything</td>
+<td><code>0</code> (disabled)</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_PAYMENT_PROVIDER</code></td>
+<td><code>mollie</code> for real payments</td>
+<td>unset: in-process fake</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_MOLLIE_API_KEY</code></td>
+<td>Mollie API key (<code>live_…</code> or <code>test_…</code>)</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_PRO_PRICE</code></td>
+<td>Pro subscription price</td>
+<td><code>5.00</code></td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_PRO_CURRENCY</code></td>
+<td>Price currency</td>
+<td><code>EUR</code></td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_AUDIO_STORAGE</code></td>
+<td><code>r2</code> to store recordings in Cloudflare R2</td>
+<td>unset: local disk</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_R2_ACCOUNT_ID</code></td>
+<td>R2 account id</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_R2_ACCESS_KEY_ID</code></td>
+<td>R2 token access key id</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_R2_SECRET_ACCESS_KEY</code></td>
+<td>R2 token secret</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_R2_BUCKET</code></td>
+<td>R2 bucket name</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_R2_PUBLIC_BASE</code></td>
+<td>Custom R2 endpoint domain</td>
+<td>unset: <code>&lt;account&gt;.r2.cloudflarestorage.com</code></td>
+</tr>
 </tbody>
 </table>
 <p><code>BARK_CLOUD_SMTP_URL</code> picks its TLS mode from the port and an optional
@@ -1173,6 +1294,116 @@ push:</p>
 re-seeds the account's devices. There is also a full-API smoke journey
 in <code>cloud/scripts/e2e_dashboard.py</code> (shell served, sign-in, device,
 push, dashboard reads).</p>
+<h2 id="plans-and-billing-2c">Plans and billing (2c)</h2>
+<p>There are two tiers, and every limit is enforced server-side:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>free</th>
+<th>pro</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Devices</td>
+<td>1</td>
+<td>10</td>
+</tr>
+<tr>
+<td>Cloud history</td>
+<td>7 days</td>
+<td>10 years</td>
+</tr>
+<tr>
+<td>Evidence PDFs</td>
+<td>2 / month</td>
+<td>40 / month</td>
+</tr>
+</tbody>
+</table>
+<p>Your tier lives in <code>users.tier</code> and is flipped <strong>only</strong> by billing
+events (checkout paid, subscription canceled) — there is no API to
+set it by hand. When a free account hits the device limit, creating
+another returns <code>402</code> with an upgrade hint; the dashboard shows the
+same numbers from <code>GET /api/me</code>.</p>
+<p>Payments run behind a <code>PaymentProvider</code> interface
+(<code>bark_monitor_cloud/payments.py</code>):</p>
+<ul>
+<li><strong>fake</strong> (default): an in-memory provider with no network. The
+  checkout URL points at <code>/billing/fake/pay/&lt;ref&gt;</code> on the server
+  itself, which renders a small <strong>simulated checkout page</strong> — like
+  Mollie's hosted checkout, minus money. Click Pay and the payment
+  flips to paid, running the exact same event handling a real webhook
+  would. This is how you try pro mode without subscribing: Upgrade →
+  Pay → you're back on the dashboard as pro (Cancel subscription
+  drops you to free again). Test suite and dev server use it too.</li>
+<li><strong>mollie</strong>: the real thing (<code>BARK_CLOUD_PAYMENT_PROVIDER=mollie</code> +</li>
+<li><strong>mollie</strong>: the real thing (<code>BARK_CLOUD_PAYMENT_PROVIDER=mollie</code> +
+  <code>BARK_CLOUD_MOLLIE_API_KEY</code>), on Mollie's official Python SDK
+  (<code>mollie-api-py</code>) — the SDK owns the URL topology, including the
+  customer-scoped subscription endpoints. Checkout creates a customer
+  and a first payment; the webhook (<code>POST /billing/webhook</code>,
+  form-encoded <code>id=&lt;payment_ref&gt;</code> like Mollie sends) re-fetches the
+  payment and activates the subscription on <code>paid</code>. Cancel is
+  customer-scoped too: the user row's <code>mollie_customer_id</code> is looked
+  up and passed along. A missing customer id fails the cancel loudly
+  rather than silently keep billing. Unknown payment refs are
+  answered <code>200 {"status": "ignored"}</code> so Mollie stops retrying.</li>
+</ul>
+<p>Cancel from the dashboard cancels at the provider and drops the
+account back to free; no proration, the limits simply re-apply.</p>
+<h2 id="retention-free-tier-history">Retention (free-tier history)</h2>
+<p>The 7-day free history is enforced on the cloud mirror only — the
+device store always keeps everything. With
+<code>BARK_CLOUD_FREE_TIER_RETENTION_DAYS</code> set (self-hosters: leave it <code>0</code>
+to keep everything), every event push also prunes that user's events
+older than the window.</p>
+<p>Deleting events from a hash chain would normally break verification,
+so the pruner records a <strong>chain anchor</strong> per device: the hash the
+first surviving event chains from. Verification (ingest segment
+checks and the dashboard integrity endpoint) starts from the anchor
+instead of true genesis, so a pruned account still shows
+<code>verified: true</code> — honest meaning: <em>the retained chain verifies</em>.</p>
+<p>Two consequences worth knowing:</p>
+<ul>
+<li>Re-pushing old events after a prune is fine: the cloud verifies the
+  suffix that extends its head and skips the rest.</li>
+<li>The overlap a device re-sends must still hash-verify on its own;
+  tampering with pruned history is rejected just the same.</li>
+</ul>
+<h2 id="audio-flac-consent-gated">Audio (FLAC, consent-gated)</h2>
+<p>Audio upload is <strong>opt-in per device</strong> (GDPR): the consent toggle on
+the Devices page, off by default. The flow:</p>
+<ol>
+<li>The device converts its WAV recordings to <strong>FLAC</strong> (lossless,
+   roughly half the size) and asks the cloud where to PUT it
+   (<code>POST /ingest/audio-url</code>, keyed by the activity event's chain
+   hash).</li>
+<li>Without consent the cloud answers <code>403</code> and the device marks the
+   recording done locally — it never retries, so an opted-out device
+   does not spam the server.</li>
+<li>
+<p>With consent, the upload goes to whichever storage is configured:</p>
+</li>
+<li>
+<p><strong>local disk</strong> (default): files under <code>&lt;db dir&gt;/audio/</code>, served
+     by the authenticated <code>/api/audio/&lt;device&gt;/&lt;hash&gt;</code> route.</p>
+</li>
+<li>
+<p><strong>Cloudflare R2</strong> (<code>BARK_CLOUD_AUDIO_STORAGE=r2</code> + the four
+     <code>BARK_CLOUD_R2_*</code> settings): the device gets a SigV4-presigned
+     PUT URL (15 min) and uploads <strong>directly to the bucket</strong> — the
+     bytes never pass through the app. Downloads redirect to a
+     presigned GET.</p>
+</li>
+<li>
+<p>Withdrawing consent deletes every stored recording for that
+   device, rows and bytes. Deleting the device does the same.</p>
+</li>
+</ol>
+<p>The presigned URLs are computed with a stdlib-only SigV4
+implementation (no AWS SDK); R2 speaks the S3 dialect.</p>
 <h2 id="deleting-your-data">Deleting your data</h2>
 <p>Deleting a device on the dashboard deletes every event mirrored for it,
 and resets the pairing. Since the device is the source of truth, a
