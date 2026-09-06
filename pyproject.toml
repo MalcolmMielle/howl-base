@@ -23,6 +23,7 @@ dependencies = [
   "fastapi-rss>=0.3.0",
   "nio-bot[cli,e2ee]>=1.1.1",
   "soundfile>=0.14.0",
+  "bark-monitor-cloud",
 ]
 keywords = [
   "bark",
@@ -48,11 +49,7 @@ dynamic = ["version"]
 
 
 [project.optional-dependencies]
-tf = [
-  "tensorflow>=2.18.0",
-  "tensorflow-hub>=0.16.1",
-  "scipy>=1.14.1",
-]
+tf = ["tensorflow>=2.18.0", "tensorflow-hub>=0.16.1", "scipy>=1.14.1"]
 docs = ["mkdocs >= 1.4.3", "mkdocs-material >= 9.1.17"]
 
 [project.scripts]
@@ -68,9 +65,10 @@ dev = ["ruff>=0.8.6"]
 
 [tool.uv.sources]
 bark-events = { workspace = true }
+bark-monitor-cloud = { workspace = true }
 
 [tool.uv.workspace]
-members = ["cloud", "bark_events"]
+members = ["bark-monitor-cloud", "bark_events"]
 
 # RUFF
 [tool.ruff]

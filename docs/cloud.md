@@ -103,6 +103,7 @@ has no such problem: `dist/` is served same-origin by the backend.
 `[Errno 98] address already in use` means another process owns the
 port — often a leftover server. Find it with `ss -tlnp | grep :8000`
 (kill by the reported pid) or just pick another port.
+
 ### Environment variables
 
 | Variable | Meaning | Default |
@@ -135,7 +136,7 @@ There are no passwords: enter your email, and the server *delivers* a
 one-time link. Without `BARK_CLOUD_SMTP_URL` the "delivery" is a line in
 the server terminal:
 
-```
+```txt
 [magic-link] you@example.com: http://127.0.0.1:8000/#/verify?token=…
 ```
 
@@ -146,7 +147,7 @@ arrives by email and the dashboard says so.
 The dashboard itself is a separate Vite dev server while hacking on the
 UI (`npm run dev` inside `cloud/dashboard/`, proxying API calls to the
 backend) — ports and the proxy target are covered in
-[the dashboard README](../cloud/dashboard/README.md#develop).
+[the dashboard README](../bark-monitor-cloud/dashboard/README.md#develop).
 
 ### Secrets and sessions
 
@@ -196,7 +197,7 @@ same numbers from `GET /api/me`.
 Payments run behind a `PaymentProvider` interface
 (`bark_monitor_cloud/payments.py`):
 
-- **fake** (default): an in-memory provider with no network. The
+* **fake** (default): an in-memory provider with no network. The
   checkout URL points at `/billing/fake/pay/<ref>` on the server
   itself, which renders a small **simulated checkout page** — like
   Mollie's hosted checkout, minus money. Click Pay and the payment
@@ -204,8 +205,8 @@ Payments run behind a `PaymentProvider` interface
   would. This is how you try pro mode without subscribing: Upgrade →
   Pay → you're back on the dashboard as pro (Cancel subscription
   drops you to free again). Test suite and dev server use it too.
-- **mollie**: the real thing (`BARK_CLOUD_PAYMENT_PROVIDER=mollie` +
-- **mollie**: the real thing (`BARK_CLOUD_PAYMENT_PROVIDER=mollie` +
+* **mollie**: the real thing (`BARK_CLOUD_PAYMENT_PROVIDER=mollie` +
+* **mollie**: the real thing (`BARK_CLOUD_PAYMENT_PROVIDER=mollie` +
   `BARK_CLOUD_MOLLIE_API_KEY`), on Mollie's official Python SDK
   (`mollie-api-py`) — the SDK owns the URL topology, including the
   customer-scoped subscription endpoints. Checkout creates a customer
@@ -237,9 +238,9 @@ instead of true genesis, so a pruned account still shows
 
 Two consequences worth knowing:
 
-- Re-pushing old events after a prune is fine: the cloud verifies the
+* Re-pushing old events after a prune is fine: the cloud verifies the
   suffix that extends its head and skips the rest.
-- The overlap a device re-sends must still hash-verify on its own;
+* The overlap a device re-sends must still hash-verify on its own;
   tampering with pruned history is rejected just the same.
 
 ## Audio (FLAC, consent-gated)
@@ -256,9 +257,9 @@ the Devices page, off by default. The flow:
    does not spam the server.
 3. With consent, the upload goes to whichever storage is configured:
 
-   - **local disk** (default): files under `<db dir>/audio/`, served
+   * **local disk** (default): files under `<db dir>/audio/`, served
      by the authenticated `/api/audio/<device>/<hash>` route.
-   - **Cloudflare R2** (`BARK_CLOUD_AUDIO_STORAGE=r2` + the four
+   * **Cloudflare R2** (`BARK_CLOUD_AUDIO_STORAGE=r2` + the four
      `BARK_CLOUD_R2_*` settings): the device gets a SigV4-presigned
      PUT URL (15 min) and uploads **directly to the bucket** — the
      bytes never pass through the app. Downloads redirect to a
