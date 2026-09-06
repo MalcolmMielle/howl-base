@@ -1166,7 +1166,7 @@ monitoring itself.</p>
 <p>The server side (what you see at the <code>server_url</code>) is the cloud
 dashboard: a sign-in-by-email web app showing today's barking, history
 charts, and the paired devices. See the dashboard README in
-<code>cloud/dashboard/</code> for what it looks like.</p>
+<code>bark_monitor_cloud/dashboard/</code> for what it looks like.</p>
 <h2 id="running-your-own-server">Running your own server</h2>
 <p>The server is a small FastAPI app (package <code>bark-monitor-cloud</code>). To
 try it locally:</p>
@@ -1305,7 +1305,7 @@ the server terminal:</p>
 and expires after 30 minutes. With SMTP configured the same link
 arrives by email and the dashboard says so.</p>
 <p>The dashboard itself is a separate Vite dev server while hacking on the
-UI (<code>npm run dev</code> inside <code>cloud/dashboard/</code>, proxying API calls to the
+UI (<code>npm run dev</code> inside <code>bark_monitor_cloud/dashboard/</code>, proxying API calls to the
 backend) — ports and the proxy target are covered in
 <a href="../bark-monitor-cloud/dashboard/README.md#develop">the dashboard README</a>.</p>
 <h3 id="secrets-and-sessions">Secrets and sessions</h3>
@@ -1317,16 +1317,16 @@ their own key — so production must set it):</p>
 <pre><code class="language-bash">export BARK_CLOUD_SECRET_KEY=$(openssl rand -hex 32)
 </code></pre>
 <h3 id="demo-data">Demo data</h3>
-<p><code>cloud/scripts/seed_demo_data.py</code> fills an account with three weeks of
+<p><code>bark_monitor_cloud/scripts/seed_demo_data.py</code> fills an account with three weeks of
 realistic, hash-chain-verified events through the real API (magic link,
 device pairing, verified ingest) — the same bytes a Raspberry Pi would
 push:</p>
-<pre><code class="language-bash">uv run --package bark-monitor-cloud python cloud/scripts/seed_demo_data.py \
+<pre><code class="language-bash">uv run --package bark-monitor-cloud python bark_monitor_cloud/scripts/seed_demo_data.py \
     --email test@bark.com --db bark_monitor_cloud.db
 </code></pre>
 <p>Then sign in from the dashboard with that email. Re-running wipes and
 re-seeds the account's devices. There is also a full-API smoke journey
-in <code>cloud/scripts/e2e_dashboard.py</code> (shell served, sign-in, device,
+in <code>bark_monitor_cloud/scripts/e2e_dashboard.py</code> (shell served, sign-in, device,
 push, dashboard reads).</p>
 <h2 id="plans-and-billing-2c">Plans and billing (2c)</h2>
 <p>There are two tiers, and every limit is enforced server-side:</p>
