@@ -780,6 +780,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Plans and billing (2c)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#recovering-a-purchase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recovering a purchase
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1026,6 +1043,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Plans and billing (2c)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#recovering-a-purchase" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Recovering a purchase
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1338,7 +1372,6 @@ same numbers from <code>GET /api/me</code>.</p>
   would. This is how you try pro mode without subscribing: Upgrade →
   Pay → you're back on the dashboard as pro (Cancel subscription
   drops you to free again). Test suite and dev server use it too.</li>
-<li><strong>mollie</strong>: the real thing (<code>BARK_CLOUD_PAYMENT_PROVIDER=mollie</code> +</li>
 <li><strong>mollie</strong>: the real thing (<code>BARK_CLOUD_PAYMENT_PROVIDER=mollie</code> +
   <code>BARK_CLOUD_MOLLIE_API_KEY</code>), on Mollie's official Python SDK
   (<code>mollie-api-py</code>) — the SDK owns the URL topology, including the
@@ -1353,6 +1386,22 @@ same numbers from <code>GET /api/me</code>.</p>
 </ul>
 <p>Cancel from the dashboard cancels at the provider and drops the
 account back to free; no proration, the limits simply re-apply.</p>
+<h3 id="recovering-a-purchase">Recovering a purchase</h3>
+<p>Two mechanisms, both scoped to the signed-in user:</p>
+<ul>
+<li><strong>Resume</strong>: an abandoned checkout is not lost. <code>GET /billing/me</code>
+  reports the open payment (and <code>POST /billing/checkout</code> returns the
+  <em>same</em> checkout URL instead of minting a second payment — Mollie
+  checkout links live roughly an hour). The Upgrade button becomes
+  <em>Resume checkout</em>.</li>
+<li><strong>Re-check</strong>: the <em>I already paid — re-check</em> button asks the
+  provider directly what happened to this account's payments, and
+  applies what it finds — covering the case where a payment genuinely
+  succeeded but the provider's notification never arrived.</li>
+</ul>
+<p>Lost your session entirely? The account is keyed by email: request a
+new magic link from any browser and everything — tier, devices,
+history — is still there.</p>
 <h2 id="retention-free-tier-history">Retention (free-tier history)</h2>
 <p>The 7-day free history is enforced on the cloud mirror only — the
 device store always keeps everything. With
