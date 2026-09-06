@@ -45,13 +45,21 @@ def create_app(db_path: str | None = None) -> FastAPI:
         description="Hosted dashboard API for bark_monitor devices",
     )
     resolved = db_path or settings.database_path
-    resolved = db_path or settings.database_path
     app.state.db = init_db(resolved)
 
     # Billing: the configured PaymentProvider (fake by default — no
     # network, upgrade journey fully exercisable; "mollie" for real
     # payments).
     if settings.payment_provider == "mollie":
+        if not settings.base_url:
+            # Mollie needs a public origin for webhook_url and the
+            # browser redirect; a request-host fallback yields
+            # localhost URLs it cannot reach. Fail fast at startup.
+            raise SystemExit(
+                "billing misconfigured: BARK_CLOUD_PAYMENT_PROVIDER=mollie"
+                " requires BARK_CLOUD_BASE_URL (public origin for the"
+                " webhook and checkout redirect)"
+            )
         try:
             app.state.payments = MollieProvider()
         except PaymentError as error:

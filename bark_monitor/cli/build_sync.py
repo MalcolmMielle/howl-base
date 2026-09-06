@@ -10,10 +10,9 @@ from __future__ import annotations
 
 from bark_monitor.bark_cloud_sync import BarkCloudSync, CompositeSync
 from bark_monitor.base_sync import BaseSync
+from bark_monitor.cli.get_param import Parameters
 from bark_monitor.google_sync import GoogleSync
 from bark_monitor.next_cloud_sync import NextCloudSync
-
-from .get_param import Parameters
 
 
 def build_sync_service(parameters: Parameters) -> BaseSync:

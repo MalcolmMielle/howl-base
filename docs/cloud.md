@@ -60,7 +60,7 @@ monitoring itself.
 The server side (what you see at the `server_url`) is the cloud
 dashboard: a sign-in-by-email web app showing today's barking, history
 charts, and the paired devices. See the dashboard README in
-`cloud/dashboard/` for what it looks like.
+`bark_monitor_cloud/dashboard/` for what it looks like.
 
 ## Running your own server
 
@@ -145,7 +145,7 @@ and expires after 30 minutes. With SMTP configured the same link
 arrives by email and the dashboard says so.
 
 The dashboard itself is a separate Vite dev server while hacking on the
-UI (`npm run dev` inside `cloud/dashboard/`, proxying API calls to the
+UI (`npm run dev` inside `bark_monitor_cloud/dashboard/`, proxying API calls to the
 backend) — ports and the proxy target are covered in
 [the dashboard README](../bark-monitor-cloud/dashboard/README.md#develop).
 
@@ -163,19 +163,19 @@ export BARK_CLOUD_SECRET_KEY=$(openssl rand -hex 32)
 
 ### Demo data
 
-`cloud/scripts/seed_demo_data.py` fills an account with three weeks of
+`bark_monitor_cloud/scripts/seed_demo_data.py` fills an account with three weeks of
 realistic, hash-chain-verified events through the real API (magic link,
 device pairing, verified ingest) — the same bytes a Raspberry Pi would
 push:
 
 ```bash
-uv run --package bark-monitor-cloud python cloud/scripts/seed_demo_data.py \
+uv run --package bark-monitor-cloud python bark_monitor_cloud/scripts/seed_demo_data.py \
     --email test@bark.com --db bark_monitor_cloud.db
 ```
 
 Then sign in from the dashboard with that email. Re-running wipes and
 re-seeds the account's devices. There is also a full-API smoke journey
-in `cloud/scripts/e2e_dashboard.py` (shell served, sign-in, device,
+in `bark_monitor_cloud/scripts/e2e_dashboard.py` (shell served, sign-in, device,
 push, dashboard reads).
 
 ## Plans and billing (2c)
@@ -206,7 +206,6 @@ Payments run behind a `PaymentProvider` interface
   Pay → you're back on the dashboard as pro (Cancel subscription
   drops you to free again). Test suite and dev server use it too.
 * **mollie**: the real thing (`BARK_CLOUD_PAYMENT_PROVIDER=mollie` +
-* **mollie**: the real thing (`BARK_CLOUD_PAYMENT_PROVIDER=mollie` +
   `BARK_CLOUD_MOLLIE_API_KEY`), on Mollie's official Python SDK
   (`mollie-api-py`) — the SDK owns the URL topology, including the
   customer-scoped subscription endpoints. Checkout creates a customer
@@ -221,6 +220,23 @@ Payments run behind a `PaymentProvider` interface
 Cancel from the dashboard cancels at the provider and drops the
 account back to free; no proration, the limits simply re-apply.
 
+### Recovering a purchase
+
+Two mechanisms, both scoped to the signed-in user:
+
+* **Resume**: an abandoned checkout is not lost. `GET /billing/me`
+  reports the open payment (and `POST /billing/checkout` returns the
+  *same* checkout URL instead of minting a second payment — Mollie
+  checkout links live roughly an hour). The Upgrade button becomes
+  *Resume checkout*.
+* **Re-check**: the *I already paid — re-check* button asks the
+  provider directly what happened to this account's payments, and
+  applies what it finds — covering the case where a payment genuinely
+  succeeded but the provider's notification never arrived.
+
+Lost your session entirely? The account is keyed by email: request a
+new magic link from any browser and everything — tier, devices,
+history — is still there.
 ## Retention (free-tier history)
 
 The 7-day free history is enforced on the cloud mirror only — the

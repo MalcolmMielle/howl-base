@@ -68,7 +68,7 @@ bark-events = { workspace = true }
 bark-monitor-cloud = { workspace = true }
 
 [tool.uv.workspace]
-members = ["bark-monitor-cloud", "bark_events"]
+members = ["bark_monitor_cloud", "bark_events"]
 
 # RUFF
 [tool.ruff]

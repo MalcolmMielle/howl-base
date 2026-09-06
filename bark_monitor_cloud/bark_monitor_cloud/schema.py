@@ -19,6 +19,10 @@ Version log:
 - v4 (2d): evidence reports meter (``pdf_meters`` - a per-user, per-month
   count of generated evidence PDFs, gated against the tier's
   ``pdfs_per_month`` limit).
+- v5: ``payments.checkout_url`` — the provider URL captured at checkout
+  so a half-finished upgrade can be resumed, and repeated Upgrade
+  clicks reuse the same pending payment instead of minting a fresh one
+  (Mollie checkout links live ~1h; the row keeps the user's place).
 """
 
 from __future__ import annotations
@@ -27,7 +31,7 @@ import sqlite3
 
 from bark_events import EVENTS_TABLE_TENANT
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # v1: the original 2a/2b schema, kept verbatim so migration of a v1
 # database is "apply nothing, stamp version 1" and fresh databases
@@ -125,6 +129,10 @@ CREATE TABLE IF NOT EXISTS pdf_meters (
 );
 """
 
+SCHEMA_V5 = """
+ALTER TABLE payments ADD COLUMN checkout_url TEXT;
+"""
+
 
 MIGRATIONS: dict[int, str] = {
     # 1 -> 2: run the v2 DDL. Safe on a v1 database (all steps are
@@ -139,6 +147,10 @@ MIGRATIONS: dict[int, str] = {
     # existing v3 database (plain CREATE TABLE IF NOT EXISTS); a fresh
     # database passes through this after SCHEMA_V1/V2/V3 already ran.
     3: SCHEMA_V4,
+    # 4 -> 5: persist the checkout URL on payment rows so abandoned
+    # upgrades can be resumed. ADD COLUMN on an existing v4 database;
+    # fresh databases get it via the payments table in SCHEMA_V2.
+    4: SCHEMA_V5,
 }
 
 

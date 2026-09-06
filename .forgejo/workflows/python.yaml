@@ -42,11 +42,11 @@ jobs:
         run: uv run python -m unittest discover tests
 
       - name: Run cloud tests
-        run: uv run --package bark-monitor-cloud pytest cloud/tests/ -q
+        run: uv run --package bark-monitor-cloud pytest bark_monitor_cloud/tests/ -q
 
       - name: Build dashboard
         run: |
-          cd cloud/dashboard
+          cd bark_monitor_cloud/dashboard
           npm ci
           npm run build
 

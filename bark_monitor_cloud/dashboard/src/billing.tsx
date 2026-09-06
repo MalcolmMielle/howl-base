@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import {
   billingMe,
   cancelSubscription,
+  reconcileBilling,
   startCheckout,
   type BillingMe,
 } from "./api";
@@ -52,9 +53,27 @@ export function BillingCard({ onChanged }: { onChanged?: () => void }): ReactNod
     }
   };
 
+  // The webhook safety net: ask the provider what really happened to
+  // this account's payments. Fixes the "I paid but still free" case
+  // without support intervention.
+  const recheck = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await reconcileBilling();
+      setBilling(result.billing);
+      onChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Re-check failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const price = `${billing.price.amount} ${billing.price.currency}/month`;
 
   if (billing.tier === "free") {
+    const pending = billing.pending;
     return (
       <div className="card billing">
         <h3>Free plan</h3>
@@ -65,13 +84,26 @@ export function BillingCard({ onChanged }: { onChanged?: () => void }): ReactNod
         <p>
           Upgrade to pro: 10 devices, 10-year history, 40 PDFs/month — {price}.
         </p>
+        {pending !== null && (
+          <p className="fine" role="status">
+            You started an upgrade on {pending.amount} {pending.currency} that
+            isn&apos;t finished.
+          </p>
+        )}
         <button
           type="button"
           className="primary"
           onClick={upgrade}
           disabled={busy}
         >
-          {busy ? "…" : `Upgrade to pro (${price})`}
+          {busy
+            ? "…"
+            : pending !== null
+              ? "Resume checkout"
+              : `Upgrade to pro (${price})`}
+        </button>
+        <button type="button" className="subtle" onClick={recheck} disabled={busy}>
+          I already paid — re-check
         </button>
         {error !== null && (
           <p className="error" role="alert">

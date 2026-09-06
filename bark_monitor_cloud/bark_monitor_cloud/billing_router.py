@@ -5,7 +5,8 @@ Endpoints (all under /billing):
 - ``GET /billing/me`` — tier, limits, active subscription summary.
 - ``POST /billing/checkout`` — start a subscription checkout; returns
   the provider's checkout URL. The browser goes there, pays, comes
-  back to the dashboard, and the webhook (below) flips the tier.
+  back to the dashboard, and the webhook (below) flips the tier. An
+  already-open checkout is resumed instead of re-minted.
 - ``POST /billing/webhook`` — provider-to-app notification. Mollie
   POSTs ``id=<payment_ref>`` form-encoded; the provider interprets it.
   A paid first payment creates the recurring subscription at the
@@ -51,11 +52,12 @@ def _record_payment(
     status: str,
     amount: str,
     currency: str,
+    checkout_url: str | None = None,
 ) -> None:
     connection.execute(
         "INSERT INTO payments (user_id, provider, provider_ref,"
-        " amount, currency, status, paid_at, created_at)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        " amount, currency, status, paid_at, created_at, checkout_url)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (provider_ref) DO UPDATE SET"
         " status = excluded.status, paid_at = excluded.paid_at",
         (
@@ -67,9 +69,9 @@ def _record_payment(
             status,
             iso(utcnow()) if status == "paid" else None,
             iso(utcnow()),
+            checkout_url,
         ),
     )
-
 
 def _activate(
     connection: Any,
@@ -151,6 +153,72 @@ def _deactivate(connection: Any, user_id: int, provider: Any) -> None:
     connection.commit()
 
 
+def _pending_payment(connection: Any, user_id: int) -> Any:
+    """The user's newest open payment, if any (a half-finished upgrade).
+
+    Mollie checkout links live ~1h, so resuming beats re-minting: the
+    user lands back on the same hosted page with their details
+    prefilled, and the webhook's provider_ref still matches our row.
+    """
+    return connection.execute(
+        "SELECT * FROM payments WHERE user_id = ? AND status = 'open'"
+        " ORDER BY id DESC LIMIT 1",
+        (user_id,),
+    ).fetchone()
+
+
+def _billing_state(
+    connection: Any, user: dict[str, Any]
+) -> dict[str, Any]:
+    """Everything the Billing card needs: tier, limits, price,
+    subscription, and any pending checkout to resume."""
+    limits = tiers.user_limits(connection, user)
+    sub = connection.execute(
+        "SELECT provider, provider_ref, status, current_period_end"
+        " FROM subscriptions WHERE user_id = ? AND status = 'active'"
+        " ORDER BY id DESC LIMIT 1",
+        (user["id"],),
+    ).fetchone()
+    settings = get_settings()
+    pending: dict[str, Any] | None = None
+    open_row = _pending_payment(connection, user["id"])
+    if open_row is not None:
+        pending = {
+            "payment_ref": open_row["provider_ref"],
+            "checkout_url": open_row["checkout_url"],
+            "amount": open_row["amount"],
+            "currency": open_row["currency"],
+        }
+    return {
+        "tier": limits.tier,
+        "max_devices": limits.max_devices,
+        "history_days": limits.history_days,
+        "pdfs_per_month": limits.pdfs_per_month,
+        "price": {
+            "amount": settings.pro_price,
+            "currency": settings.pro_currency,
+        },
+        "subscription": dict(sub) if sub else None,
+        "pending": pending,
+    }
+
+
+def _refreshed_billing_state(
+    connection: Any, user: dict[str, Any]
+) -> dict[str, Any]:
+    """Billing state from a FRESH user row.
+
+    ``user`` dicts are request-scoped snapshots; after reconcile applies
+    provider events the tier on the snapshot is stale. Re-read before
+    reporting, or the caller would be told they are still free right
+    after being upgraded.
+    """
+    fresh = connection.execute(
+        "SELECT * FROM users WHERE id = ?", (user["id"],)
+    ).fetchone()
+    return _billing_state(connection, dict(fresh))
+
+
 def _apply_payment_event(
     connection: Any, provider: Any, event: dict[str, Any]
 ) -> Any:
@@ -209,25 +277,8 @@ def billing_me(
     user: dict[str, Any] = Depends(get_current_user),
     connection=Depends(get_db),
 ) -> dict[str, Any]:
-    """Tier + limits + active subscription, for the dashboard badge."""
-    limits = tiers.user_limits(connection, user)
-    sub = connection.execute(
-        "SELECT provider, provider_ref, status, current_period_end"
-        " FROM subscriptions WHERE user_id = ? AND status = 'active'"
-        " ORDER BY id DESC LIMIT 1",
-        (user["id"],),
-    ).fetchone()
-    return {
-        "tier": limits.tier,
-        "max_devices": limits.max_devices,
-        "history_days": limits.history_days,
-        "pdfs_per_month": limits.pdfs_per_month,
-        "price": {
-            "amount": get_settings().pro_price,
-            "currency": get_settings().pro_currency,
-        },
-        "subscription": dict(sub) if sub else None,
-    }
+    """Tier + limits + subscription + pending checkout, for the UI."""
+    return _billing_state(connection, user)
 
 
 @router.post("/checkout")
@@ -239,6 +290,26 @@ def checkout(
 ) -> dict[str, Any]:
     settings = get_settings()
     base = settings.base_url.rstrip("/") or str(request.base_url).rstrip("/")
+    # A pro user has nothing to buy: refuse rather than mint a second
+    # first-payment (which with a mandate could double-charge).
+    active_sub = connection.execute(
+        "SELECT 1 FROM subscriptions WHERE user_id = ? AND status = 'active'",
+        (user["id"],),
+    ).fetchone()
+    if active_sub is not None:
+        raise HTTPException(status_code=409, detail="already pro")
+    # Resume before re-minting: an open payment means the user already
+    # began an upgrade (Mollie checkout pages live ~1h). Re-creating
+    # would orphan that payment and could double-charge a mandate.
+    pending = _pending_payment(connection, user["id"])
+    if pending is not None and pending["checkout_url"]:
+        return {
+            "checkout_url": pending["checkout_url"],
+            "payment_ref": pending["provider_ref"],
+            "amount": pending["amount"],
+            "currency": pending["currency"],
+            "resumed": True,
+    }
     try:
         result = provider.start_checkout(
             email=user["email"],
@@ -259,6 +330,7 @@ def checkout(
         "open",
         settings.pro_price,
         settings.pro_currency,
+        result["checkout_url"],
     )
     connection.execute(
         "UPDATE users SET mollie_customer_id = ? WHERE id = ?",
@@ -270,6 +342,7 @@ def checkout(
         "payment_ref": result["payment_ref"],
         "amount": settings.pro_price,
         "currency": settings.pro_currency,
+        "resumed": False,
     }
 
 
@@ -297,6 +370,50 @@ async def webhook(
         return {"status": "ignored"}
     return {"status": "ok"}
 
+
+@router.post("/reconcile")
+def reconcile(
+    user: dict[str, Any] = Depends(get_current_user),
+    connection=Depends(get_db),
+    provider=Depends(get_provider),
+) -> dict[str, Any]:
+    """Ask the provider what really happened to this user's payments.
+
+    The safety net for webhook delivery trouble: the user returns from
+    Mollie, the tier did not flip, and /billing/me still says free.
+    Re-checking the provider and applying what we find fixes the tier
+    without support intervention. Idempotent: a second run is a no-op.
+    """
+    rows = connection.execute(
+        "SELECT * FROM payments WHERE user_id = ? ORDER BY id DESC",
+        (user["id"],),
+    ).fetchall()
+    applied = 0
+    errors: list[str] = []
+    for row in rows:
+        before = row["status"]
+        try:
+            event = provider.handle_webhook({"id": row["provider_ref"]})
+        except PaymentError as error:
+            errors.append(f"{row['provider_ref']}: {error}")
+            continue
+        if _apply_payment_event(connection, provider, event) is None:
+            continue
+        after = connection.execute(
+            "SELECT status FROM payments WHERE provider_ref = ?",
+            (row["provider_ref"],),
+        ).fetchone()
+        # Count only real state changes: a re-run over an already-
+        # recorded payment is the idempotent no-op, not a new change.
+        if after is not None and after["status"] != before:
+            applied += 1
+    return {
+        "status": "reconciled",
+        "checked": len(rows),
+        "applied": applied,
+        "billing": _refreshed_billing_state(connection, user),
+        "errors": errors,
+    }
 
 @router.post("/cancel")
 def cancel(

@@ -217,3 +217,112 @@ class TestWebhook:
         assert response.status_code == 200
         me = client.get("/api/me", headers=headers).json()
         assert me["tier"] == "pro"
+
+
+class TestResumeAndReconcile:
+    """The safety nets around the happy path: a half-finished upgrade
+    must be resumable (same checkout, no double-mint), and a lost
+    webhook must be recoverable by asking the provider directly."""
+
+    def test_checkout_resumes_open_payment(self, client: TestClient) -> None:
+        headers = _auth_headers(client)
+        first = client.post("/billing/checkout", headers=headers).json()
+        assert first["resumed"] is False
+
+        # Second Upgrade click while the first is still open: same
+        # payment, same checkout URL — not a second Mollie payment.
+        second = client.post("/billing/checkout", headers=headers).json()
+        assert second["resumed"] is True
+        assert second["payment_ref"] == first["payment_ref"]
+        assert second["checkout_url"] == first["checkout_url"]
+
+        # /billing/me surfaces the pending checkout so the UI can
+        # offer Resume instead of a bare Upgrade.
+        me = client.get("/billing/me", headers=headers).json()
+        assert me["pending"]["payment_ref"] == first["payment_ref"]
+        assert me["pending"]["checkout_url"] == first["checkout_url"]
+
+    def test_pending_checkout_lands_pro_when_paid(
+        self, client: TestClient
+    ) -> None:
+        """The resumed checkout still works end to end: pay through it,
+        tier flips, pending disappears from /billing/me."""
+        headers = _auth_headers(client)
+        checkout = client.post("/billing/checkout", headers=headers).json()
+        resumed = client.post("/billing/checkout", headers=headers).json()
+        assert resumed["payment_ref"] == checkout["payment_ref"]
+
+        assert client.post(resumed["checkout_url"]).status_code == 200
+        me = client.get("/api/me", headers=headers).json()
+        assert me["tier"] == "pro"
+        billing = client.get("/billing/me", headers=headers).json()
+        assert billing["pending"] is None
+
+    def test_pro_user_never_resumes(self, client: TestClient) -> None:
+        """A pro user (or a leftover open row after an upgrade) must
+        not be handed a checkout URL: nothing to buy."""
+        headers = _auth_headers(client)
+        checkout = client.post("/billing/checkout", headers=headers).json()
+        assert client.post(checkout["checkout_url"]).status_code == 200
+        # A pro user must not be offered a checkout at all — with a
+        # Mollie mandate a second first-payment could double-charge.
+        again = client.post("/billing/checkout", headers=headers)
+        assert again.status_code == 409
+
+    def test_reconcile_recovers_lost_webhook(self, client: TestClient) -> None:
+        """The user paid at Mollie but the webhook never arrived (or
+        failed): reconcile asks the provider, flips the tier, reports
+        the new state. Idempotent: running it twice changes nothing."""
+        headers = _auth_headers(client)
+        checkout = client.post("/billing/checkout", headers=headers).json()
+
+        # Mollie marks the payment paid; the webhook is lost.
+        provider = client.app.state.payments
+        provider.fake_pay(checkout["payment_ref"])
+
+        assert client.get("/api/me", headers=headers).json()["tier"] == "free"
+        result = client.post("/billing/reconcile", headers=headers).json()
+        assert result["status"] == "reconciled"
+        assert result["applied"] == 1
+        assert result["billing"]["tier"] == "pro"
+        assert result["billing"]["subscription"]["provider"] == "fake"
+
+        # Second run: nothing new to apply (payment already recorded).
+        again = client.post("/billing/reconcile", headers=headers).json()
+        assert again["applied"] == 0
+        assert again["billing"]["tier"] == "pro"
+
+    def test_reconcile_with_open_payment_is_a_noop(
+        self, client: TestClient
+    ) -> None:
+        """Reconcile on an unpaid (still-open) checkout must not flip
+        anything — the provider says open, nothing to apply."""
+        headers = _auth_headers(client)
+        client.post("/billing/checkout", headers=headers)
+        result = client.post("/billing/reconcile", headers=headers).json()
+        assert result["status"] == "reconciled"
+        assert result["billing"]["tier"] == "free"
+        assert result["billing"]["pending"] is not None
+
+    def test_mollie_mode_requires_base_url(self, tmp_path: Path) -> None:
+        """mollie without BARK_CLOUD_BASE_URL would mint localhost
+        webhook/redirect URLs Mollie cannot reach; refuse at startup."""
+        import os
+
+        os.environ["BARK_CLOUD_SECRET_KEY"] = "test-secret"
+        os.environ["BARK_CLOUD_DATABASE_PATH"] = str(tmp_path / "t.db")
+        os.environ["BARK_CLOUD_PAYMENT_PROVIDER"] = "mollie"
+        os.environ["BARK_CLOUD_MOLLIE_API_KEY"] = "test_dummy"
+        os.environ["BARK_CLOUD_BASE_URL"] = ""
+        try:
+            from bark_monitor_cloud import config
+
+            config.get_settings.cache_clear()
+            from bark_monitor_cloud.main import create_app
+
+            with pytest.raises(SystemExit, match="BASE_URL"):
+                create_app(str(tmp_path / "t.db"))
+        finally:
+            del os.environ["BARK_CLOUD_PAYMENT_PROVIDER"]
+            del os.environ["BARK_CLOUD_MOLLIE_API_KEY"]
+            config.get_settings.cache_clear()

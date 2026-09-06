@@ -271,7 +271,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "bark-events", editable = "bark_events" },
-    { name = "bark-monitor-cloud", editable = "bark-monitor-cloud" },
+    { name = "bark-monitor-cloud", editable = "bark_monitor_cloud" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.115.12" },
     { name = "fastapi-rss", specifier = ">=0.3.0" },
     { name = "google-api-python-client", specifier = ">=2.155.0" },
@@ -303,7 +303,7 @@ dev = [{ name = "ruff", specifier = ">=0.8.6" }]
 [[package]]
 name = "bark-monitor-cloud"
 version = "0.1.0"
-source = { editable = "bark-monitor-cloud" }
+source = { editable = "bark_monitor_cloud" }
 dependencies = [
     { name = "bark-events" },
     { name = "fastapi" },

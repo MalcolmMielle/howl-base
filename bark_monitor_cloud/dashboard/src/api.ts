@@ -56,14 +56,9 @@ export interface BillingMe {
   pdfs_per_month: number;
   price: { amount: string; currency: string };
   subscription: Subscription | null;
+  pending: PendingCheckout | null;
 }
 
-export interface CheckoutResponse {
-  checkout_url: string;
-  payment_ref: string;
-  amount: string;
-  currency: string;
-}
 export class ApiError extends Error {
   status: number;
 
@@ -180,8 +175,34 @@ export const me = (): Promise<Me> => request("/api/me");
 
 export const billingMe = (): Promise<BillingMe> => request("/billing/me");
 
+export interface PendingCheckout {
+  payment_ref: string;
+  checkout_url: string;
+  amount: string;
+  currency: string;
+}
+
+export interface CheckoutResponse {
+  checkout_url: string;
+  payment_ref: string;
+  amount: string;
+  currency: string;
+  resumed: boolean;
+}
+
 export const startCheckout = (): Promise<CheckoutResponse> =>
   request<CheckoutResponse>("/billing/checkout", { method: "POST" });
+
+export const reconcileBilling = (): Promise<ReconcileResponse> =>
+  request<ReconcileResponse>("/billing/reconcile", { method: "POST" });
+
+export interface ReconcileResponse {
+  status: string;
+  checked: number;
+  applied: number;
+  billing: BillingMe;
+  errors: string[];
+}
 
 export const cancelSubscription = (): Promise<{ status: string; tier: string }> =>
   request("/billing/cancel", { method: "POST" });

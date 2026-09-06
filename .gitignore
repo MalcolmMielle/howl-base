@@ -19,11 +19,16 @@ store/*
 /tests/data/config*.json
 
 # dashboard build output (CI builds it; never checked in)
-/cloud/dashboard/dist/
+/bark_monitor_cloud/dashboard/dist/
 
 _version.py
 **/node_modules/**
 bark_monitor_cloud.db
 bark_monitor_cloud.db-shm
 bark_monitor_cloud.db-wal
-cloud/bark_monitor_cloud.db*
+bark_monitor_cloud/bark_monitor_cloud.db*
+
+# operator runbook: the real-Mollie test recipe and private ops notes
+# (docs/ publishes to Codeberg Pages; this file never gets published)
+PRIVATE_NOTES.md
+HANDOFF.md
