@@ -102,3 +102,30 @@ def user_limits(connection: sqlite3.Connection, user: dict[str, Any]) -> TierLim
 def month_key() -> str:
     """Current metering month (free PDF quota resets monthly)."""
     return utcnow().strftime("%Y-%m")
+
+
+def pdfs_used_this_month(connection: sqlite3.Connection, user_id: int) -> int:
+    """Evidence PDFs generated so far this metering month (0 when none).
+
+    The ``pdf_meters`` table holds one row per (user, month): a count the
+    evidence router increments on every generated report and gates on. A
+    user with no row yet has simply used zero.
+    """
+    row = connection.execute(
+        "SELECT count FROM pdf_meters WHERE user_id = ? AND month = ?",
+        (user_id, month_key()),
+    ).fetchone()
+    return int(row["count"]) if row is not None else 0
+
+
+def consume_pdf_meter(connection: sqlite3.Connection, user_id: int) -> None:
+    """Bump one user's PDF count for the current metering month.
+
+    Atomic upsert so it is the single write side of the meter. Callers read
+    `pdfs_used_this_month` first to enforce the tier limit.
+    """
+    connection.execute(
+        "INSERT INTO pdf_meters (user_id, month, count) VALUES (?, ?, 1)"
+        " ON CONFLICT(user_id, month) DO UPDATE SET count = count + 1",
+        (user_id, month_key()),
+    )

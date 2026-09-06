@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
   activities,
+  downloadEvidencePdf,
   days,
   integrity,
   type Activity,
@@ -39,11 +40,28 @@ export function Today({ devices, selectedIds, onChange }: TodayProps): ReactNode
   const [chain, setChain] = useState<Integrity | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [pdfMessage, setPdfMessage] = useState<string | null>(null);
 
   const selectionKey = useMemo(
     () => [...selectedIds].sort((a, b) => a - b).join(","),
     [selectedIds]
   );
+
+  const onEvidence = async (hash: string, deviceId: number): Promise<void> => {
+    setPdfMessage(null);
+    try {
+      await downloadEvidencePdf(
+        `/api/evidence/${deviceId}/${hash}`,
+        `bark-evidence-${hash.slice(0, 12)}.pdf`,
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error && typeof err.message === "string"
+          ? err.message
+          : "Failed to build PDF";
+      setPdfMessage(message)
+    }
+  };
 
   useEffect(() => {
     if (selectedIds.length === 0) {
@@ -51,6 +69,7 @@ export function Today({ devices, selectedIds, onChange }: TodayProps): ReactNode
     }
     const ids = selectionKey.split(",").map(Number);
     setError(null);
+    setPdfMessage(null);
     setDayTotals(null);
     setFeed(null);
     setChain(null);
@@ -195,9 +214,19 @@ export function Today({ devices, selectedIds, onChange }: TodayProps): ReactNode
               {a.seconds > 0 && (
                 <span className="activity-seconds">{formatSeconds(a.seconds)}</span>
               )}
+              <button
+                type="button"
+                className="subtle linklike"
+                onClick={() => onEvidence(a.hash, a.device_id)}
+              >
+                Evidence PDF
+              </button>
             </li>
           ))}
         </ul>
+      )}
+      {pdfMessage !== null && (
+        <p className="fine error-note">{pdfMessage}</p>
       )}
     </div>
   );

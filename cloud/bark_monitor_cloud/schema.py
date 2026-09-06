@@ -15,7 +15,10 @@ Version log:
 - v2 (2c): tier-aware users (``mollie_customer_id`` for the billing
   provider), free-tier ``chain_anchor_hash`` retention bookkeeping,
   subscriptions, payments, audio_objects.
-- v3 (2d): device location label - its named place (Backyard, Nursery).
+- v3 (2c): device location label - its named place (Backyard, Nursery).
+- v4 (2d): evidence reports meter (``pdf_meters`` - a per-user, per-month
+  count of generated evidence PDFs, gated against the tier's
+  ``pdfs_per_month`` limit).
 """
 
 from __future__ import annotations
@@ -24,7 +27,7 @@ import sqlite3
 
 from bark_events import EVENTS_TABLE_TENANT
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # v1: the original 2a/2b schema, kept verbatim so migration of a v1
 # database is "apply nothing, stamp version 1" and fresh databases
@@ -113,6 +116,15 @@ SCHEMA_V3 = """
 ALTER TABLE devices ADD COLUMN location TEXT;
 """
 
+SCHEMA_V4 = """
+CREATE TABLE IF NOT EXISTS pdf_meters (
+    user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    month     TEXT NOT NULL,
+    count     INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, month)
+);
+"""
+
 
 MIGRATIONS: dict[int, str] = {
     # 1 -> 2: run the v2 DDL. Safe on a v1 database (all steps are
@@ -123,6 +135,10 @@ MIGRATIONS: dict[int, str] = {
     # database (plain ADD COLUMN); a fresh database passes through here
     # after SCHEMA_V1/V2 already created the devices table.
     2: SCHEMA_V3,
+    # 3 -> 4: add the evidence PDF meter (``pdf_meters``). Safe on an
+    # existing v3 database (plain CREATE TABLE IF NOT EXISTS); a fresh
+    # database passes through this after SCHEMA_V1/V2/V3 already ran.
+    3: SCHEMA_V4,
 }
 
 

@@ -564,6 +564,11 @@ button.danger.subtle {
   color: var(--danger);
 }
 
+.error-note {
+  color: var(--danger);
+  margin: 0.75rem 0 0;
+}
+
 .error-banner {
   display: flex;
   align-items: center;

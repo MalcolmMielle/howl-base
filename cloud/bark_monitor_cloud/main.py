@@ -25,6 +25,7 @@ from bark_monitor_cloud.auth_router import router as auth_router
 from bark_monitor_cloud.audio import build_audio_storage
 from bark_monitor_cloud.billing_router import router as billing_router
 from bark_monitor_cloud.dashboard_router import router as dashboard_router
+from bark_monitor_cloud.evidence_router import router as evidence_router
 from bark_monitor_cloud.dashboard_static import mount_dashboard
 from bark_monitor_cloud.db import init_db
 from bark_monitor_cloud.devices_router import router as devices_router
@@ -90,6 +91,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
     app.include_router(ingest_router)
     app.include_router(dashboard_router)
     app.include_router(billing_router)
+    app.include_router(evidence_router)
 
     @app.get("/health")
     def health() -> dict[str, str]:

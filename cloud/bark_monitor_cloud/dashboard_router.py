@@ -93,6 +93,7 @@ def me(
         "max_devices": limits.max_devices,
         "history_days": limits.history_days,
         "pdfs_per_month": limits.pdfs_per_month,
+        "pdfs_used_this_month": tiers.pdfs_used_this_month(connection, user["id"]),
     }
 
 
@@ -152,7 +153,7 @@ def activities(
     out: list[dict[str, Any]] = []
     for device in devices:
         rows = connection.execute(
-            "SELECT timestamp, payload FROM events WHERE device_id = ?"
+            "SELECT timestamp, payload, hash FROM events WHERE device_id = ?"
             " AND kind = 'activity' ORDER BY id DESC",
             (device["id"],),
         ).fetchall()
@@ -160,10 +161,12 @@ def activities(
             payload = json.loads(row["payload"])
             out.append(
                 {
+                    "device_id": device["id"],
                     "timestamp": row["timestamp"],
                     "label": payload.get("label", ""),
                     "seconds": payload.get("seconds", 0),
                     "audio_path": payload.get("audio_path", ""),
+                    "hash": row["hash"],
                 }
             )
     out.sort(key=lambda a: a["timestamp"], reverse=True)

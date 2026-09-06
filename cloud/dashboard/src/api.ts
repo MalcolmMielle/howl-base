@@ -7,6 +7,8 @@ export interface Activity {
   label: string;
   seconds: number;
   audio_path: string;
+  hash: string;
+  device_id: number;
 }
 
 export interface DeviceOut {
@@ -37,6 +39,7 @@ export interface Me {
   max_devices: number;
   history_days: number;
   pdfs_per_month: number;
+  pdfs_used_this_month: number;
 }
 
 export interface Subscription {
@@ -182,3 +185,41 @@ export const startCheckout = (): Promise<CheckoutResponse> =>
 
 export const cancelSubscription = (): Promise<{ status: string; tier: string }> =>
   request("/billing/cancel", { method: "POST" });
+
+// Evidence PDFs download as a blob so the Bearer session travels with the
+// request (a plain navigation would carry no header). A non-200 - a 403
+// when the free-tier quota is reached - surfaces as an ApiError to show.
+export const downloadEvidencePdf = async (
+  url: string,
+  filename: string,
+): Promise<void> => {
+  const headers = new Headers();
+  const token = storedToken();
+  if (token !== null) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  const response = await fetch(url, { headers });
+  if (!response.ok) {
+    let detail = `${response.status}`;
+    try {
+      const body = await response.json();
+      if (body.detail !== undefined) {
+        if (typeof body.detail === "string") {
+          detail = body.detail;
+        }
+      }
+    } catch {
+      // non-JSON error body: keep the status
+    }
+    throw new ApiError(response.status, detail);
+  }
+  const blob = await response.blob();
+  const href = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = href;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(href);
+};
