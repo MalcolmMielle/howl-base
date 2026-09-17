@@ -130,6 +130,12 @@ function Dashboard(): ReactNode {
             devices={devices}
             selectedIds={selectedIds}
             onChange={setSelectedIds}
+            onDevicesChanged={refreshDevices}
+            onDeviceCreated={(id: number): void => {
+              setSelectedIds((prev) =>
+                prev.includes(id) ? prev : [...prev, id]
+              );
+            }}
           />
         );
     }

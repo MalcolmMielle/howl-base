@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import { useState } from "react";
+import type { ReactNode } from "react";
 import {
-  createDevice,
   deleteDevice,
   setAudioConsent,
   type DeviceOut,
 } from "./api";
+import { AddDeviceDialog } from "./add_device_dialog";
+import { pairCommand } from "./onboarding";
 
 interface DevicesProps {
   devices: DeviceOut[];
@@ -21,41 +22,12 @@ export function Devices({
   selectedIds,
   onCreated,
 }: DevicesProps): ReactNode {
-  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   // Per-device expand/collapse; unset defaults to expanded.
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [showAdd, setShowAdd] = useState(false);
-  const [location, setLocation] = useState("");
-  const [recordAudio, setRecordAudio] = useState(false);
-  useEffect(() => {
-    if (!showAdd) return;
-    // Escape closes the popup.
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") setShowAdd(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [showAdd]);
-
-
-  const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const device = await createDevice(name, recordAudio, location);
-      setShowAdd(false);
-      onChanged();
-      onCreated(device.id);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create device");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const toggleConsent = async (device: DeviceOut): Promise<void> => {
     setBusy(true);
@@ -97,71 +69,14 @@ export function Devices({
         </button>
       </div>
       {showAdd && (
-        <div className="modal-overlay" onClick={() => setShowAdd(false)}>
-          <div
-            className="modal card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="new-device-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h2 id="new-device-title">Add device</h2>
-            <form onSubmit={submit}>
-              <label htmlFor="device-name">Name</label>
-              <input
-                id="device-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Living room Pi"
-                required
-                maxLength={64}
-                autoFocus
-              />
-
-              <label htmlFor="device-location">Location</label>
-              <input
-                id="device-location"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="Backyard, Nursery, Office…"
-                maxLength={64}
-              />
-
-              <label className="switch">
-                <input
-                  type="checkbox"
-                  checked={recordAudio}
-                  onChange={(e) => setRecordAudio(e.target.checked)}
-                />
-                <span>Record audio</span>
-              </label>
-              <p className="fine">
-                On means this device uploads audio recordings to the cloud.
-                It can be changed later, per device.
-              </p>
-
-              {error !== null && (
-                <p className="error" role="alert">
-                  {error}
-                </p>
-              )}
-
-              <div className="modal-actions">
-                <button type="submit" disabled={busy || name.trim() === ""}>
-                  {busy ? "…" : "Create device"}
-                </button>
-                <button
-                  type="button"
-                  className="subtle"
-                  disabled={busy}
-                  onClick={() => setShowAdd(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <AddDeviceDialog
+          onClose={() => setShowAdd(false)}
+          onCreated={(device) => {
+            setShowAdd(false);
+            onChanged();
+            onCreated(device.id);
+          }}
+        />
       )}
 
       {devices.length === 0 ? (
@@ -239,8 +154,7 @@ export function Devices({
                         <p>Pair this device by running, on the device:</p>
                         <pre>
                           <code>
-                            bark-monitor-cloud-pair \{"\n"}  --pairing-code{" "}
-                            {device.pairing_code}
+                            {pairCommand(device.pairing_code)}
                           </code>
                         </pre>
                         <p className="fine">
@@ -303,6 +217,9 @@ export function Devices({
             );
           })}
         </ul>
+      )}
+      {error !== null && (
+        <p className="error" role="alert">{error}</p>
       )}
     </div>
   );

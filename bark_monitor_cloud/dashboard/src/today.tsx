@@ -10,11 +10,17 @@ import {
   type Integrity,
 } from "./api";
 import { DevicePicker } from "./device_picker";
+import { Onboarding } from "./onboarding";
 
 interface TodayProps {
   devices: DeviceOut[] | null;
   selectedIds: number[];
   onChange: (ids: number[]) => void;
+  // Onboarding: refresh the device list (the checklist polls it while
+  // pairing / first sync are pending) and select a device created
+  // through its dialog.
+  onDevicesChanged: () => void;
+  onDeviceCreated: (id: number) => void;
 }
 
 function localDay(): string {
@@ -34,7 +40,13 @@ function formatSeconds(total: number): string {
   return `${minutes}m ${seconds.toString().padStart(2, "0")}s`;
 }
 
-export function Today({ devices, selectedIds, onChange }: TodayProps): ReactNode {
+export function Today({
+  devices,
+  selectedIds,
+  onChange,
+  onDevicesChanged,
+  onDeviceCreated,
+}: TodayProps): ReactNode {
   const [dayTotals, setDayTotals] = useState<Record<string, number> | null>(null);
   const [feed, setFeed] = useState<Activity[] | null>(null);
   const [chain, setChain] = useState<Integrity | null>(null);
@@ -59,7 +71,7 @@ export function Today({ devices, selectedIds, onChange }: TodayProps): ReactNode
         err instanceof Error && typeof err.message === "string"
           ? err.message
           : "Failed to build PDF";
-      setPdfMessage(message)
+      setPdfMessage(message);
     }
   };
 
@@ -100,7 +112,7 @@ export function Today({ devices, selectedIds, onChange }: TodayProps): ReactNode
   }, [dayTotals]);
 
   // devices: null = still loading, [] = loaded and empty — different
-  // things, and both deserve their own honest message.
+  // things; empty hands over to the onboarding checklist.
   if (devices === null) {
     return (
       <div className="view">
@@ -114,9 +126,11 @@ export function Today({ devices, selectedIds, onChange }: TodayProps): ReactNode
     return (
       <div className="view">
         <h2>Today</h2>
-        <p>
-          No devices yet. <a href="#/devices">Pair your first device</a>.
-        </p>
+        <Onboarding
+          devices={devices}
+          onDevicesChanged={onDevicesChanged}
+          onDeviceCreated={onDeviceCreated}
+        />
       </div>
     );
   }
@@ -132,6 +146,11 @@ export function Today({ devices, selectedIds, onChange }: TodayProps): ReactNode
   return (
     <div className="view">
       <h2>Today</h2>
+      <Onboarding
+        devices={devices}
+        onDevicesChanged={onDevicesChanged}
+        onDeviceCreated={onDeviceCreated}
+      />
       {devices.length > 1 && (
         <DevicePicker
           devices={devices}

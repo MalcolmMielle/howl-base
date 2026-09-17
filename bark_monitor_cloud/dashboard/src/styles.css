@@ -710,3 +710,81 @@ button.danger.subtle {
 .modal-actions button:not(.subtle) {
   margin-right: auto;
 }
+/* Onboarding checklist ------------------------------------------------ */
+
+.onboarding {
+  max-width: 40rem;
+}
+
+.checklist {
+  list-style: none;
+  padding: 0;
+  margin: 1.25rem 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.checklist .step {
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.step-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: 2px solid var(--orange);
+  color: var(--orange);
+  font-weight: 700;
+  font-size: 0.9rem;
+  background: var(--card);
+}
+
+.step.done .step-marker {
+  background: var(--orange);
+  color: #fff;
+  border-color: var(--orange);
+}
+
+.step.done .step-body h3 {
+  color: var(--ok);
+}
+
+.step-body h3 {
+  margin: 0.2rem 0 0.25rem;
+  font-size: 1.02rem;
+}
+
+.step-body p {
+  margin: 0.25rem 0;
+}
+
+.pair-command {
+  margin: 0.5rem 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.pair-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+
+.onboarding .ok {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: #e6f4ea;
+  border-radius: var(--radius);
+}
+
+.onboarding .ok p {
+  margin: 0.25rem 0;
+}
