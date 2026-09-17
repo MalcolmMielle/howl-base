@@ -95,8 +95,8 @@ See the [matrix](matrix_bot.md) or [telegram bot documentation](telegram_bot.md)
 
 If you are on Raspberry Pi or other device, consider using the [TFlite version of Yamnet](https://tfhub.dev/google/lite-model/yamnet/classification/tflite/1) by using `bark-monitor-lite --config-file <path to config file>` instead.
 
-> Both commands need TensorFlow installed: with pip that means the
-> `[tf]` extra (see [install](install.md#pypi)). The snap includes it.
+> Both commands ship with the YamNet model and its `ai-edge-litert` runtime
+> as regular dependencies; the snap includes them too.
 
 ## Where the recordings are stored
 

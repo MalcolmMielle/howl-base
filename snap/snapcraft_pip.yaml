@@ -5,7 +5,7 @@ description: |
 version: git
 grade: stable
 confinement: strict
-base: core24
+base: core26
 
 environment:
   ALWAYS_USE_PULSEAUDIO: '1'
@@ -24,20 +24,15 @@ parts:
     build-packages:
       - libasound2-dev
     stage-packages:
-      - libasound2
+      - libasound2t64
       - libasound2-plugins
-      - yad
     stage:
-      # restrict to only audio-related files - you need to ensure
-      # that gtk3 is staged for yad to work correctly, to prompt
-      # users to connect the alsa plug or proceed with pulseaudio.
-      #
-      # This helps prevent symbol conflicts in situations where
-      # you're using a non-default library, such as those that the
+      # restrict to only audio-related files - this helps prevent
+      # symbol conflicts in situations where you're using a
+      # non-default library, such as those that the
       # gnome-3-34 extension for core18 provides.
       - etc/asound.conf
       - snap/command-chain/alsa-launch
-      - usr/bin/yad*
       - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/alsa-lib
       - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libasound*
       - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libdnsfile*
@@ -57,7 +52,7 @@ parts:
     source: .
     override-build: |
       python3 -m venv "$CRAFT_PART_INSTALL" # Create a venv in the INSTALL part for staging
-      pip install '.[tf]' # install the pyproject.toml with the tf extra (the snap records barks)
+      pip install . # install the pyproject.toml (includes ai-edge-litert: the snap records barks)
 
 
 apps:

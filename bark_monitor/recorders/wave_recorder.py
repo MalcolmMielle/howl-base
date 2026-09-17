@@ -1,4 +1,3 @@
-import csv
 import logging
 from abc import abstractmethod
 from datetime import datetime, timedelta
@@ -8,7 +7,7 @@ from typing import Callable
 import numpy as np
 import requests
 import scipy
-import tensorflow as tf
+from scipy.io import wavfile
 
 from bark_monitor.base_sync import BaseSync
 from bark_monitor.recorders.base_recorder import BaseRecorder
@@ -68,15 +67,6 @@ class WaveRecorder(BaseRecorder):
         )
 
     @staticmethod
-    def class_names_from_csv(class_map_csv_text: str) -> list[str]:
-        class_names = []
-        with tf.io.gfile.GFile(class_map_csv_text) as csvfile:
-            reader = csv.DictReader(csvfile)
-            for row in reader:
-                class_names.append(row["display_name"])
-        return class_names
-
-    @staticmethod
     def ensure_sample_rate(
         original_sample_rate: int,
         waveform: np.ndarray,
@@ -89,7 +79,6 @@ class WaveRecorder(BaseRecorder):
             waveform = scipy.signal.resample(waveform, desired_length)
         return desired_sample_rate, waveform
 
-    @abstractmethod
     def _detect(self, wave_file: Path) -> str:
         """Detect the label of a wav file on disk.
 

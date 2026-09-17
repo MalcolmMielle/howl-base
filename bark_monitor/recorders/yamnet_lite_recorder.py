@@ -4,13 +4,7 @@ from pathlib import Path
 from typing import Callable
 
 import numpy as np
-try:
-    import tensorflow as tf
-except ImportError as import_error:  # pragma: no cover - depends on install
-    raise ImportError(
-        "YamnetLiteRecorder needs TensorFlow, which is an optional extra. "
-        "Install it with: pip install bark_monitor[tf]"
-    ) from import_error
+from ai_edge_litert.interpreter import Interpreter
 
 from bark_monitor.base_sync import BaseSync
 from bark_monitor.recorders.wave_recorder import WaveRecorder
@@ -30,7 +24,7 @@ class YamnetLiteRecorder(WaveRecorder):
         model_path = Path(
             str(files("bark_monitor").joinpath("models/model.tflite"))
         )
-        self._interpreter = tf.lite.Interpreter(str(model_path))
+        self._interpreter = Interpreter(str(model_path))
         labels_file = zipfile.ZipFile(model_path).open("yamnet_label_list.txt")
         self._labels = [
             label.decode("utf-8").strip() for label in labels_file.readlines()
@@ -52,7 +46,7 @@ class YamnetLiteRecorder(WaveRecorder):
         )
 
     def _detect_waveform(self, waveform: np.ndarray) -> str:
-        data = waveform / tf.int16.max
+        data = waveform / np.float32(32767)
 
         if data.shape[0] != self._chunk:
             raise RuntimeError("Wrong sample size for tf lite Yamnet model")

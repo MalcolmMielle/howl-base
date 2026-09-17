@@ -24,11 +24,13 @@ dependencies = [
   "nio-bot[cli,e2ee]>=1.1.1",
   "soundfile>=0.14.0",
   "bark-monitor-cloud",
+  "scipy>=1.15.3",
+  "ai-edge-litert>=2.2.0",
 ]
 keywords = [
   "bark",
   "dog",
-  "tensorflow",
+  "yamnet",
   "raspberry pi",
   "google-drive",
   "machine learning",
@@ -49,7 +51,6 @@ dynamic = ["version"]
 
 
 [project.optional-dependencies]
-tf = ["tensorflow>=2.18.0", "tensorflow-hub>=0.16.1", "scipy>=1.14.1"]
 docs = ["mkdocs >= 1.4.3", "mkdocs-material >= 9.1.17"]
 
 [project.scripts]

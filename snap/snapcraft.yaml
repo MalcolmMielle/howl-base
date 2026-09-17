@@ -5,7 +5,7 @@ description: |
 version: git
 grade: stable
 confinement: strict
-base: core24
+base: core26
 platforms:
   amd64:
   arm64:
@@ -27,20 +27,15 @@ parts:
     build-packages:
       - libasound2-dev
     stage-packages:
-      - libasound2
+      - libasound2t64
       - libasound2-plugins
-      - yad
     stage:
-      # restrict to only audio-related files - you need to ensure
-      # that gtk3 is staged for yad to work correctly, to prompt
-      # users to connect the alsa plug or proceed with pulseaudio.
-      #
-      # This helps prevent symbol conflicts in situations where
-      # you're using a non-default library, such as those that the
+      # restrict to only audio-related files - this helps prevent
+      # symbol conflicts in situations where you're using a
+      # non-default library, such as those that the
       # gnome-3-34 extension for core18 provides.
       - etc/asound.conf
       - snap/command-chain/alsa-launch
-      - usr/bin/yad*
       - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/alsa-lib
       - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libasound*
       - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libdnsfile*
@@ -63,9 +58,16 @@ parts:
       - UV_PROJECT_ENVIRONMENT: $CRAFT_PART_INSTALL
     source: .
     override-build: |
-      uv venv --relocatable --allow-existing $CRAFT_PART_INSTALL # add the installed file at the correct plave
-      uv sync --no-dev --no-editable --extra tf # the snap records barks: it needs the tf extra
-      craftctl default # call the default python plugin build part (not going to do much but still necessary for some python3 path)
+      # core26 has no Python in the base, so provision uv's relocatable CPython
+      # into the payload. The python plugin then links the venv against the
+      # bundled usr/bin/python3.14.
+      uv python install 3.14 --install-dir "$CRAFT_PART_INSTALL/python"
+      mkdir -p "$CRAFT_PART_INSTALL/usr"
+      cp -a "$CRAFT_PART_INSTALL/python/"*/. "$CRAFT_PART_INSTALL/usr/"
+      rm -rf "$CRAFT_PART_INSTALL/python"
+      uv venv --relocatable --allow-existing --python "$CRAFT_PART_INSTALL/usr/bin/python3.14" $CRAFT_PART_INSTALL # add the installed files at the correct place
+      uv sync --no-dev --no-editable --python "$CRAFT_PART_INSTALL/usr/bin/python3.14" # includes ai-edge-litert: the snap records barks
+      craftctl default # links the venv interpreter and shebangs to the payload python
     stage-packages:
       - libportaudio2  # necessary at runtime, pip is not managing non python deps
 
