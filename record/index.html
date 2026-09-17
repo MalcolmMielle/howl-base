@@ -952,8 +952,8 @@ To stop it send <code>/stop</code>.
 See the <a href="../matrix_bot/">matrix</a> or <a href="../telegram_bot/">telegram bot documentation</a> for more details on what the bots can do.</p>
 <p>If you are on Raspberry Pi or other device, consider using the <a href="https://tfhub.dev/google/lite-model/yamnet/classification/tflite/1">TFlite version of Yamnet</a> by using <code>bark-monitor-lite --config-file &lt;path to config file&gt;</code> instead.</p>
 <blockquote>
-<p>Both commands need TensorFlow installed: with pip that means the
-<code>[tf]</code> extra (see <a href="../install/#pypi">install</a>). The snap includes it.</p>
+<p>Both commands ship with the YamNet model and its <code>ai-edge-litert</code> runtime
+as regular dependencies; the snap includes them too.</p>
 </blockquote>
 <h2 id="where-the-recordings-are-stored">Where the recordings are stored</h2>
 <p>Everything the monitor measures lands in <code>recording.db</code> in your output

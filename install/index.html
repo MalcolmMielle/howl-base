@@ -865,12 +865,10 @@ sudo snap connect bark-monitor:audio-record
 <h2 id="pypi">Pypi</h2>
 <p>Get from pypi with <code>pip install bark-monitor</code>.</p>
 <blockquote>
-<p>TensorFlow is an <strong>optional extra</strong> (it is huge, and not needed to import the
-package): both <code>bark-monitor</code> and <code>bark-monitor-lite</code> need it to record.
-Install it with:</p>
-<p><code>bash
-pip install "bark-monitor[tf]"</code></p>
-<p>The snap ships with TensorFlow included.</p>
+<p>The YamNet bark-detection model (a small TFLite model run through
+<code>ai-edge-litert</code>) is a regular dependency: both <code>bark-monitor</code> and
+<code>bark-monitor-lite</code> can record out of the box, no extras needed.
+The snap ships with it included.</p>
 </blockquote>
 <h2 id="manual-install">Manual install</h2>
 <p>The bark monitor relies on pyaudio and portaudio.
@@ -880,14 +878,14 @@ On Ubuntu:</p>
 sudo apt install portaudio19-dev
 sudo apt install libolm-dev
 </code></pre>
-<p>Install using <a href="https://docs.astral.sh/uv/">UV</a> on python 3.12.
+<p>Install using <a href="https://docs.astral.sh/uv/">UV</a> on python 3.12 or later.
 Run in the root folder:</p>
-<pre><code class="language-bash">uv sync --all-extras
+<pre><code class="language-bash">uv sync
 </code></pre>
 <blockquote>
-<p><code>--all-extras</code> includes TensorFlow; without it the installation works but
-the recorders cannot run (see <a href="#pypi">PyPI</a> above).
-For development, <code>uv sync --all-extras --dev</code> also installs the test and
+<p>The YamNet model and its <code>ai-edge-litert</code> runtime are regular dependencies,
+so a plain <code>uv sync</code> can record.
+For development, <code>uv sync --dev</code> also installs the test and
 documentation dependencies.
 ```</p>
 </blockquote>
