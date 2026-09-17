@@ -16,8 +16,6 @@ retention pruned old events, the retained chain verifies starting at
 the retention anchor (see retention.py) instead of true genesis.
 """
 
-from __future__ import annotations
-
 import json
 from typing import Any
 

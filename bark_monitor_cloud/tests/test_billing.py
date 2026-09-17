@@ -5,8 +5,6 @@ checkout -> fake pay -> pro (10 devices), cancel -> back to free with
 retention applied, /api/me shape, webhook ignoring unknown payments.
 """
 
-from __future__ import annotations
-
 import os
 import sqlite3
 from pathlib import Path

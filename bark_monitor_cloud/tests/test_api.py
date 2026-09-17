@@ -5,8 +5,6 @@ verification at ingest (accept valid, reject tampered), day totals
 mirroring, dashboard reads, and cross-user isolation.
 """
 
-from __future__ import annotations
-
 
 import os
 import sqlite3

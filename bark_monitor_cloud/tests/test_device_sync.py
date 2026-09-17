@@ -5,8 +5,6 @@ BarkCloudSync pushes a real local event store (hash chain and all)
 into the hosted API, and the cloud mirror verifies and accepts it.
 """
 
-from __future__ import annotations
-
 import os
 import sqlite3
 import urllib.parse

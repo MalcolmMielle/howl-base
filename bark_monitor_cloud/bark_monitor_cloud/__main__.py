@@ -6,8 +6,6 @@ Production: uvicorn bark_monitor_cloud.main:app behind your own
 process manager.
 """
 
-from __future__ import annotations
-
 import os
 import sys
 

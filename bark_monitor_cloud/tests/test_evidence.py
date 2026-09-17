@@ -7,8 +7,6 @@ and that every number in a report is derived from the verified events
 verdict) rather than stored by the app.
 """
 
-from __future__ import annotations
-
 import os
 import sqlite3
 from datetime import datetime, timezone

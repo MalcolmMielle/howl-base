@@ -7,8 +7,6 @@ API behaves exactly as before. The dist folder itself is built by CI
 the serving *logic* through a stub dist directory, not the real build.
 """
 
-from __future__ import annotations
-
 import os
 import tempfile
 from pathlib import Path

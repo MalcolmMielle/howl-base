@@ -18,8 +18,6 @@ golden vectors; treat a golden-vector failure as "you are breaking every
 existing recording", not as a test to update.
 """
 
-from __future__ import annotations
-
 import hashlib
 import json
 from typing import Any

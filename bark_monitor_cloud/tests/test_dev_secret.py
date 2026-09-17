@@ -7,8 +7,6 @@ authenticated request 401'd immediately after /auth/verify. The
 ephemeral fallback must be stable for the process lifetime.
 """
 
-from __future__ import annotations
-
 import os
 from pathlib import Path
 

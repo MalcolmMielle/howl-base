@@ -21,8 +21,6 @@ S3-compatible and accepts the same presigned-query format
 idempotent retries) and erasable per device (GDPR).
 """
 
-from __future__ import annotations
-
 import hashlib
 import hmac
 import sqlite3

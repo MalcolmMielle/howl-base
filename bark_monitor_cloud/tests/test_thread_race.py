@@ -12,8 +12,6 @@ TestClient (which runs sync endpoints in the real threadpool) and
 fails if any response is not 200.
 """
 
-from __future__ import annotations
-
 import concurrent.futures
 import sqlite3
 from pathlib import Path

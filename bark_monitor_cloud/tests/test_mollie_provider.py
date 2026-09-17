@@ -12,8 +12,6 @@ every mock response sets that content type (a plain application/json
 mock is "unexpected response" per the SDK).
 """
 
-from __future__ import annotations
-
 import httpx
 import pytest
 

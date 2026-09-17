@@ -7,8 +7,6 @@ chain after prune succeeds (suffix verification), and the settings
 kill-switch (free_tier_retention_days=0 disables).
 """
 
-from __future__ import annotations
-
 import os
 import sqlite3
 from datetime import datetime, timedelta, timezone

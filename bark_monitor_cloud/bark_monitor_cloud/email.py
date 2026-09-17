@@ -7,8 +7,6 @@ link is printed to the server log; the response of POST /auth/magic
 reports which happened, so the dashboard can tell users the truth.
 """
 
-from __future__ import annotations
-
 import smtplib
 from email.message import EmailMessage
 from urllib.parse import urlparse

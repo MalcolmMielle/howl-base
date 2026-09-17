@@ -5,8 +5,6 @@ refused (404), full upload -> download roundtrip, consent withdrawal
 deletes rows AND bytes (GDPR), device deletion removes audio too.
 """
 
-from __future__ import annotations
-
 import os
 import sqlite3
 from datetime import datetime, timezone

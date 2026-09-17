@@ -1,7 +1,5 @@
 """Tokens: session JWTs, device tokens, pairing codes, magic links."""
 
-from __future__ import annotations
-
 import hashlib
 import hmac
 import secrets

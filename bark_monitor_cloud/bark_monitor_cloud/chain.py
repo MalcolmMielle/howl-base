@@ -13,8 +13,6 @@ This module re-exports the shared contract and adds cloud-only
 helpers. Import from here inside the cloud app.
 """
 
-from __future__ import annotations
-
 from typing import Any
 
 from bark_events import (

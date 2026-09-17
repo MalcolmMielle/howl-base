@@ -11,8 +11,6 @@ Covers the full 2c audio contract:
 - Already-uploaded hashes are never re-uploaded (ack file).
 """
 
-from __future__ import annotations
-
 import os
 import sqlite3
 import urllib.parse

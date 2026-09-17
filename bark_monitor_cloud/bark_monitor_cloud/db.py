@@ -15,8 +15,6 @@ The schema itself is versioned and migrated by
 `bark_monitor_cloud.schema` (see its version log).
 """
 
-from __future__ import annotations
-
 from datetime import datetime, timezone
 
 import sqlite3

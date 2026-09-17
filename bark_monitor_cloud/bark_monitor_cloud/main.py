@@ -1,7 +1,5 @@
 """Application factory: builds the FastAPI app and wires the database."""
 
-from __future__ import annotations
-
 # ruff: noqa: E402
 
 if __package__ in (None, ""):

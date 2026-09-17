@@ -5,8 +5,6 @@ sign-in link actually arrives — the SMTP path is exercised, not
 stubbed.
 """
 
-from __future__ import annotations
-
 import os
 from pathlib import Path
 

@@ -11,8 +11,6 @@ Uses a stable machine uid (stored next to the config) so re-pairing
 after a reinstall maps to the same cloud device.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from pathlib import Path
 

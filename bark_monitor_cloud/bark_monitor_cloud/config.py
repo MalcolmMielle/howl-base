@@ -1,7 +1,5 @@
 """Settings via environment variables (12-factor, PaaS-friendly)."""
 
-from __future__ import annotations
-
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings

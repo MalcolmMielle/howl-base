@@ -15,8 +15,6 @@ R2 URL (direct-to-bucket upload) or its own ingest path — both are
 plain HTTP PUTs from the device's point of view.
 """
 
-from __future__ import annotations
-
 import io
 import json
 import sqlite3

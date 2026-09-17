@@ -10,8 +10,6 @@ documented protocol break with a migration path for existing
 recording.db files.
 """
 
-from __future__ import annotations
-
 import unittest
 
 from bark_events import (

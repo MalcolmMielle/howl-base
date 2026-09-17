@@ -5,8 +5,6 @@ it (SMTP when BARK_CLOUD_SMTP_URL is set, server log otherwise).
 GET /auth/verify?token=... consumes it and returns a session JWT.
 """
 
-from __future__ import annotations
-
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr
 

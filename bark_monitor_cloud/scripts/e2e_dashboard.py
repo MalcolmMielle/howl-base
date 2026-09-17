@@ -4,8 +4,6 @@ Run: uv run --package bark-monitor-cloud python scripts/e2e_dashboard.py
 Requires cloud/dashboard/dist to be built (npm run build).
 """
 
-from __future__ import annotations
-
 import os
 import sys
 import tempfile

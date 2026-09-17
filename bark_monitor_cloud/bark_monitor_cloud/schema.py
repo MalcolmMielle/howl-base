@@ -25,8 +25,6 @@ Version log:
   (Mollie checkout links live ~1h; the row keeps the user's place).
 """
 
-from __future__ import annotations
-
 import sqlite3
 
 from bark_events import EVENTS_TABLE_TENANT

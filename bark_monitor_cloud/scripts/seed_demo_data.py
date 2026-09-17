@@ -17,8 +17,6 @@ see). Afterwards, sign in from the dashboard with the same email and
 grab the fresh link from the server terminal.
 """
 
-from __future__ import annotations
-
 import argparse
 import json
 import random

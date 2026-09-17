@@ -6,8 +6,6 @@ alone works, and Nextcloud/Google alone keep working exactly as
 before.
 """
 
-from __future__ import annotations
-
 from bark_monitor.bark_cloud_sync import BarkCloudSync, CompositeSync
 from bark_monitor.base_sync import BaseSync
 from bark_monitor.cli.get_param import Parameters

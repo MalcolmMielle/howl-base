@@ -22,8 +22,6 @@ Tier flips happen ONLY here (and in tests): users.tier is written by
 billing events, never by the user.
 """
 
-from __future__ import annotations
-
 from datetime import timedelta
 from typing import Any
 

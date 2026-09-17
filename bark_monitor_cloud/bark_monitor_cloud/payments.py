@@ -27,8 +27,6 @@ routers see one failure type — a provider outage surfaces as a clean
 502, never a stack trace.
 """
 
-from __future__ import annotations
-
 import uuid
 from typing import Any, Protocol
 

@@ -20,8 +20,6 @@ Anchors are honest about what happened: a ``verified: true`` result
 means "the retained chain verifies", never "nothing was ever pruned".
 """
 
-from __future__ import annotations
-
 import sqlite3
 from datetime import timedelta
 from typing import Any

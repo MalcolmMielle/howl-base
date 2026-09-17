@@ -11,8 +11,6 @@ API routes are unaffected: routers are registered before this mount, so
 they always match first.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from fastapi import FastAPI

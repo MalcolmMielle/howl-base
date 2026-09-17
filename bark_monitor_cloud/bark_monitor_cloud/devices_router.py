@@ -13,8 +13,6 @@ limit is hit). Audio consent withdrawal deletes all stored audio for
 the device (GDPR Art. 7 promise from 2b).
 """
 
-from __future__ import annotations
-
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response

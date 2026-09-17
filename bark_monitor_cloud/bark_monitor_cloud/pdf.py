@@ -28,8 +28,6 @@ Layout notes (fpdf2 specifics that took a while to get right):
   width, which is exactly what fits on one line at A4 margins.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from datetime import datetime
 

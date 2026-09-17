@@ -14,8 +14,6 @@ limit is real from day one and the number in the PDF always matches what
 the dashboard badge shows.
 """
 
-from __future__ import annotations
-
 import json
 from datetime import datetime, timedelta
 from typing import Any
