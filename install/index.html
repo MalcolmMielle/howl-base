@@ -413,6 +413,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Snap commands">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#hosted-cloud-nothing-to-launch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hosted cloud: nothing to launch
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -895,6 +912,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Snap commands">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#hosted-cloud-nothing-to-launch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hosted cloud: nothing to launch
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -969,11 +1003,27 @@ are prefixed with the snap name:</p>
 <pre><code class="language-bash">bark-monitor                          # record with the Telegram bot
 bark-monitor.bark-monitor-lite        # TFLite model, lighter on a Pi
 bark-monitor.bark-monitor-cloud-pair  # pair with the hosted cloud
-bark-monitor.bark-monitor-cloud-record  # record to the hosted cloud
+bark-monitor.bark-monitor-cloud-record  # record to the hosted cloud (service)
+</code></pre>
+<h3 id="hosted-cloud-nothing-to-launch">Hosted cloud: nothing to launch</h3>
+<p><code>bark-monitor-cloud-record</code> installs as an always-on service: it
+starts with <code>snap install</code>, comes back after a reboot, and needs no
+config file — one is created with default folders on first start.
+Until the device is paired, the service runs the
+<a href="../cloud/#pairing-a-device">pairing wizard</a> and logs its URL:</p>
+<pre><code class="language-bash">snap logs bark-monitor.bark-monitor-cloud-record
+</code></pre>
+<p>Open the URL in a browser, paste the pairing code from the dashboard,
+and recording starts by itself. Stop and start it like any snap
+service:</p>
+<pre><code class="language-bash">snap stop bark-monitor.bark-monitor-cloud-record
+snap start bark-monitor.bark-monitor-cloud-record
 </code></pre>
 <p>The pip package installs the same tools without the prefix, as
 <code>bark-monitor-lite</code>, <code>bark-monitor-cloud-pair</code> and
-<code>bark-monitor-cloud-record</code>.</p>
+<code>bark-monitor-cloud-record</code>. There it is a foreground command (still
+zero-setup: the config and the pairing wizard are handled the same
+way).</p>
 <h2 id="pypi">Pypi</h2>
 <p>Get from pypi with <code>pip install bark-monitor</code>.</p>
 <blockquote>

@@ -990,6 +990,12 @@ hosted cloud (the pairing tool fills it in for you).</p>
 step (<code>bark-monitor-cloud-pair-gui</code> or <code>bark-monitor-cloud-pair</code>). <code>matrix_parameters</code>, <code>nextcloud_parameters</code>
 and <code>cloud_parameters</code> can all be present at the same time: the sync
 options combine (see <a href="../storage/">where your data lives</a>).</p>
+<p>Cloud users do not need this file at all: <code>bark-monitor-cloud-record</code>
+creates it with default folders on first start (under the snap in
+<code>/var/snap/bark-monitor/current/</code>, with docker in the mounted
+<code>/config</code> folder) and the <a href="../cloud/#pairing-a-device">pairing wizard</a>
+fills in the cloud credentials. This section is for picking folders
+or bot credentials by hand.</p>
 </blockquote>
 <h2 id="register-users">Register users</h2>
 <p>If it is your first time launching the bark monitor, the first step is to register your user.

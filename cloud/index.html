@@ -742,6 +742,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Pairing a device">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resetting-the-pairing-from-the-cloud" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resetting the pairing from the cloud
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1006,6 +1023,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Pairing a device">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resetting-the-pairing-from-the-cloud" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resetting the pairing from the cloud
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1201,15 +1235,27 @@ recommended:</p>
 <ol>
 <li>On the dashboard, create a device. You get a pairing link (and the
    8-character code inside it).</li>
-<li>On the device, run <code>bark-monitor-cloud-pair-gui</code>. A pairing wizard
-   opens in your browser (on a Pi with a desktop it is also in the
-   applications menu as <em>Bark Monitor — Pair with cloud</em>).</li>
+<li>On the device, open the pairing wizard:</li>
+<li><strong>Snap</strong>: nothing to launch — the <code>bark-monitor-cloud-record</code>
+     service starts at install and, until paired, <em>is</em> the wizard. Its
+     URL is one command away:
+     <code>snap logs bark-monitor.bark-monitor-cloud-record</code>.</li>
+<li><strong>Docker</strong> (<a href="../docker/">compose</a>): same idea — the container
+     prints the wizard URL in <code>docker compose logs</code>.</li>
+<li><strong>Pip / desktop</strong>: run <code>bark-monitor-cloud-record</code>, or
+     <code>bark-monitor-cloud-pair-gui</code> (on a Pi with a desktop it is also
+     in the applications menu as <em>Bark Monitor — Pair with cloud</em>).</li>
 <li>Paste the pairing link (or just the code — the wizard then asks for
    the cloud address) and click <strong>Pair</strong>.</li>
 </ol>
+<p>No config file needs to exist beforehand: the recorder creates one
+with default folders on first start, and the wizard fills in the
+cloud credentials.</p>
 <p>The wizard exchanges the code for a long-lived device token and saves
 it in your <a href="../record/#set-up-the-configuration-file">config file</a>
-under <code>cloud_parameters</code>, then exits. Re-running it re-pairs (useful
+under <code>cloud_parameters</code>, then recording starts by itself (under the
+snap service or docker; as a foreground command the recorder you
+launched carries on). Re-running the wizard re-pairs (useful
 after a reinstall: a stable machine id stored next to the config makes
 the device map back to the same cloud device). Pairing a <em>new</em> device
 entry from the same machine moves the machine there: the previous
@@ -1224,6 +1270,16 @@ CLI instead:</p>
     --pairing-code ABC23456
 </code></pre>
 <p>Both paths write the config exactly the same way.</p>
+<h3 id="resetting-the-pairing-from-the-cloud">Resetting the pairing from the cloud</h3>
+<p>A paired device can be re-paired without touching it — including
+headless recorders running under the snap service or docker. On the
+dashboard, open the device and click <strong>Reset pairing…</strong>: its token
+stops working immediately, and the recorder notices on its next poll,
+stops recording, and starts the pairing wizard again (its URL lands in
+the service logs, exactly like at install time). Paste the new pairing
+code — from the same account or from a different account or server
+entirely — and recording resumes there. The device's local history
+stays on the machine; only new events go to the newly paired cloud.</p>
 <h2 id="enabling-the-sync">Enabling the sync</h2>
 <p>With <code>cloud_parameters</code> containing a <code>server_url</code> and a <code>device_token</code>
 in the config file, the cloud sync is active. It combines with the

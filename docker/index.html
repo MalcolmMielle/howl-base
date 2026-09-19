@@ -491,6 +491,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Run the recorder">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-always-on-way-recommended" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The always-on way (recommended)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-one-shot-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The one-shot way
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -984,6 +1012,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Run the recorder">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-always-on-way-recommended" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The always-on way (recommended)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-one-shot-way" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The one-shot way
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1095,6 +1151,22 @@ works with PipeWire too:</p>
 -v &quot;${XDG_RUNTIME_DIR}/pulse/native:/run/pulse/native:ro&quot;
 </code></pre>
 <h2 id="run-the-recorder">Run the recorder</h2>
+<h3 id="the-always-on-way-recommended">The always-on way (recommended)</h3>
+<p>The shipped <code>docker/compose.yaml</code> runs the cloud recorder as a
+service — the Windows/macOS counterpart of the snap daemon on Linux:</p>
+<pre><code class="language-bash">docker compose -f docker/compose.yaml up -d
+</code></pre>
+<p>On first start the container has no pairing yet, so the recorder
+starts the <a href="../cloud/#pairing-a-device">pairing wizard</a> on port 8753
+and prints its URL in the logs:</p>
+<pre><code class="language-bash">docker compose -f docker/compose.yaml logs
+</code></pre>
+<p>Open that URL in the laptop browser, paste the pairing code from the
+dashboard, and recording starts — <code>restart: unless-stopped</code> brings it
+back after reboots and Docker Desktop restarts. Nothing to write by
+hand: the config file is created on first run and everything (config,
+device id, recordings) lives in the mounted <code>./config</code> folder.</p>
+<h3 id="the-one-shot-way">The one-shot way</h3>
 <p>Prepare a folder with your <code>config.json</code> (see
 <a href="../record/#set-up-the-configuration-file">the configuration file</a>) and an
 empty folder for the recordings, then:</p>
@@ -1124,8 +1196,8 @@ naming it after the image:</p>
 <td>the TFLite recorder, for weaker machines</td>
 </tr>
 <tr>
-<td><code>bark-monitor-cloud-record --config-file /config/config.json</code></td>
-<td>record to the <a href="../cloud/">hosted cloud</a>, controlled through the cloud bot</td>
+<td><code>bark-monitor-cloud-record --config-file /config/parameters.json</code></td>
+<td>record to the <a href="../cloud/">hosted cloud</a>, controlled through the cloud bot (creates the config on first run)</td>
 </tr>
 <tr>
 <td><code>bark-monitor-cloud-pair ...</code></td>
@@ -1133,17 +1205,9 @@ naming it after the image:</p>
 </tr>
 </tbody>
 </table>
-<p>For an always-on recorder, a compose file is handier:</p>
-<pre><code class="language-yaml">services:
-  bark-monitor:
-    image: bark-monitor
-    restart: unless-stopped
-    volumes:
-      - ./config:/config
-      - ./outputs:/outputs
-</code></pre>
-<pre><code class="language-bash">docker compose up -d
-</code></pre>
+<p>For the always-on cloud recorder, use the shipped
+<a href="https://codeberg.org/MalcolmMielle/bark_monitor/src/branch/main/docker/compose.yaml"><code>docker/compose.yaml</code></a>
+— see <a href="#run-the-recorder">the always-on way</a> above.</p>
 <h2 id="test-the-microphone">Test the microphone</h2>
 <p>Before pointing the real recorder at it, check that audio actually reaches
 the container — this records 5 seconds from the same path the recorder uses
