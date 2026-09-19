@@ -124,7 +124,7 @@ def _report_for(
         head_hash=head_hash,
         chain_verified=chain_verified,
         anchor_hash=retention.anchor_hash(connection, device_id),
-        total_events=len(all_events),
+        total_events=chain.mirrored_event_count(all_events),
         day_seconds=day_totals.get(day, 0),
         week_seconds=_week_total(day_totals, day),
         audio_url=f"/api/audio/{device_id}/{episode['hash']}",

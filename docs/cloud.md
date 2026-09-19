@@ -20,17 +20,37 @@ unaffected and remains complete.
 * **Bark, activity and recording start/stop events** — everything in the
   event store (see [where your data lives](storage.md)). Day totals shown
   on the dashboard are *derived* from these events.
-* **Audio recordings are never uploaded.** Audio upload is a separate,
-  opt-in consent per device (off by default) and is not active yet.
+* **Audio recordings stay on the device by default.** Uploading them
+  is a separate, opt-in consent per device (off by default) — see
+  [Audio (FLAC, consent-gated)](#audio-flac-consent-gated).
 * The cloud re-computes the hash chain of every batch it receives: a
   tampered or corrupted push is rejected, not silently stored.
 
 ## Pairing a device
 
-Each device is paired once with an 8-character pairing code:
+Each device is paired once with a one-time pairing code. The GUI way —
+recommended:
 
-1. On the dashboard, create a device. You get a pairing code.
-2. On the device, run:
+1. On the dashboard, create a device. You get a pairing link (and the
+   8-character code inside it).
+2. On the device, run `bark-monitor-cloud-pair-gui`. A pairing wizard
+   opens in your browser (on a Pi with a desktop it is also in the
+   applications menu as *Bark Monitor — Pair with cloud*).
+3. Paste the pairing link (or just the code — the wizard then asks for
+   the cloud address) and click **Pair**.
+
+The wizard exchanges the code for a long-lived device token and saves
+it in your [config file](record.md#set-up-the-configuration-file)
+under `cloud_parameters`, then exits. Re-running it re-pairs (useful
+after a reinstall: a stable machine id stored next to the config makes
+the device map back to the same cloud device). Pairing a *new* device
+entry from the same machine moves the machine there: the previous
+entry loses its recorder token and becomes an empty slot you can
+delete on the dashboard or re-pair with a different machine.
+
+On a headless machine (a Pi over SSH), either keep the wizard on
+localhost and open the printed URL through an SSH tunnel, or use the
+CLI instead:
 
 ```bash
 bark-monitor-cloud-pair \
@@ -39,11 +59,7 @@ bark-monitor-cloud-pair \
     --pairing-code ABC23456
 ```
 
-This exchanges the one-time code for a long-lived device token and saves
-it in your [config file](record.md#set-up-the-configuration-file) under
-`cloud_parameters`. Re-running the command re-pairs (useful after a
-reinstall: a stable machine id stored next to the config makes the
-device map back to the same cloud device).
+Both paths write the config exactly the same way.
 
 ## Enabling the sync
 
@@ -155,7 +171,7 @@ arrives by email and the dashboard says so.
 The dashboard itself is a separate Vite dev server while hacking on the
 UI (`npm run dev` inside `bark_monitor_cloud/dashboard/`, proxying API calls to the
 backend) — ports and the proxy target are covered in
-[the dashboard README](../bark-monitor-cloud/dashboard/README.md#develop).
+[the dashboard README](https://codeberg.org/MalcolmMielle/bark_monitor/src/branch/main/bark_monitor_cloud/dashboard/README.md#develop).
 
 ### Secrets and sessions
 

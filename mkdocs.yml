@@ -5,6 +5,7 @@ nav:
     - Install:
         - 'What to buy': 'hardware.md'
         - 'Install python program': 'install.md'
+        - 'Docker (Windows, macOS, Linux)': 'docker.md'
         - 'Raspberry pi': 'raspberrypi.md'
     - Bots:
       - Matrix bot: matrix_bot.md

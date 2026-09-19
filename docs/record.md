@@ -69,8 +69,8 @@ The config file should look like this:
 > exists once you [pair your device](cloud.md#pairing-a-device) with the
 > hosted cloud (the pairing tool fills it in for you).
 >
-> **Do not edit `device_token` by hand**; it is written by
-> `bark-monitor-cloud-pair`. `matrix_parameters`, `nextcloud_parameters`
+> **Do not edit `device_token` by hand**; it is written by the pairing
+> step (`bark-monitor-cloud-pair-gui` or `bark-monitor-cloud-pair`). `matrix_parameters`, `nextcloud_parameters`
 > and `cloud_parameters` can all be present at the same time: the sync
 > options combine (see [where your data lives](storage.md)).
 

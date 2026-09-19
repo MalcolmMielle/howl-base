@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { DeviceOut } from "./api";
 import { AddDeviceDialog } from "./add_device_dialog";
 import { DevicePaths } from "./device_paths";
+import { PairInstructions } from "./pairing";
 
 interface OnboardingProps {
   devices: DeviceOut[];
@@ -23,18 +24,6 @@ interface OnboardingProps {
 
 const SKIP_KEY = "bark-cloud-onboarding-skipped";
 const DONE_KEY = "bark-cloud-onboarding-done";
-
-// The command the pair CLI expects: --config-file and --server-url are
-// required flags (tyro kw_only), the pairing code is one-time. Shared
-// with the Devices view so both show byte-identical instructions.
-export function pairCommand(code: string): string {
-  return [
-    "bark-monitor-cloud-pair \\",
-    "    --config-file parameters.json \\",
-    "    --server-url https://cloud.example.com \\",
-    `    --pairing-code ${code}`,
-  ].join("\n");
-}
 
 function plural(n: number, singular: string): string {
   return n === 1 ? singular : `${singular}s`;
@@ -59,7 +48,6 @@ export function Onboarding({
   // last step complete (needsSetup flipped false while mounted here).
   const [sawIncomplete, setSawIncomplete] = useState<boolean>(false);
   const [showAdd, setShowAdd] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const someUnpaired = devices.some((d) => d.pairing_code !== null);
   const someUnsynced = devices.some((d) => d.acked_event_id === 0);
@@ -111,19 +99,6 @@ export function Onboarding({
   const syncingCount = devices.filter(
     (d) => d.pairing_code === null && d.acked_event_id > 0
   ).length;
-
-  const copyCommand = async (): Promise<void> => {
-    if (pendingCode === null) return;
-    try {
-      await navigator.clipboard.writeText(pairCommand(pendingCode));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard API unavailable (plain http, permissions): the
-      // command remains selectable text in the <pre>.
-      setCopied(false);
-    }
-  };
 
   const skip = (): void => {
     window.localStorage.setItem(SKIP_KEY, "1");
@@ -204,25 +179,7 @@ export function Onboarding({
               <p className="fine">Create a device first (step 1).</p>
             ) : (
               <>
-                <p>
-                  Run this on your laptop or Pi to link it to this
-                  dashboard:
-                </p>
-                <pre className="pair-command">
-                  <code>{pairCommand(pendingCode)}</code>
-                </pre>
-                <div className="pair-actions">
-                  <button
-                    type="button"
-                    className="subtle"
-                    onClick={copyCommand}
-                  >
-                    {copied ? "Copied ✓" : "Copy command"}
-                  </button>
-                  <span className="fine">
-                    The code works once, expires in 60 minutes.
-                  </span>
-                </div>
+                <PairInstructions code={pendingCode} />
                 {pendingCount > 1 && (
                   <p className="fine">
                     …and {pendingCount - 1} more{" "}

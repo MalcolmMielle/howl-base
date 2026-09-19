@@ -56,6 +56,9 @@ parts:
     build-environment:
       - UV_FROZEN: "true"
       - UV_PROJECT_ENVIRONMENT: $CRAFT_PART_INSTALL
+      # python-olm (nio-bot e2ee) builds from source on 3.14 with a
+      # cmake_minimum_required older than CMake 4's cutoff
+      - CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     source: .
     override-build: |
       # core26 has no Python in the base, so provision uv's relocatable CPython
@@ -65,6 +68,10 @@ parts:
       mkdir -p "$CRAFT_PART_INSTALL/usr"
       cp -a "$CRAFT_PART_INSTALL/python/"*/. "$CRAFT_PART_INSTALL/usr/"
       rm -rf "$CRAFT_PART_INSTALL/python"
+      # snapd puts usr/bin ahead of bin on PATH: the payload interpreter must
+      # not expose a `python3`/`python` name that shadows the venv interpreter.
+      # The real binary (`python3.14`), which the venv symlinks to, stays.
+      rm -f "$CRAFT_PART_INSTALL/usr/bin/python3" "$CRAFT_PART_INSTALL/usr/bin/python"
       uv venv --relocatable --allow-existing --python "$CRAFT_PART_INSTALL/usr/bin/python3.14" $CRAFT_PART_INSTALL # add the installed files at the correct place
       uv sync --no-dev --no-editable --python "$CRAFT_PART_INSTALL/usr/bin/python3.14" # includes ai-edge-litert: the snap records barks
       craftctl default # links the venv interpreter and shebangs to the payload python
@@ -76,8 +83,46 @@ parts:
 apps:
   bark-monitor:
     command: bin/bark-monitor
+    # the alsa-mixin command chain routes ALSA through PulseAudio and puts
+    # the staged pulse libs (libpulsecommon) on the loader path
+    command-chain: [snap/command-chain/alsa-launch]
     plugs:
       - alsa
       - audio-playback
       - audio-record
+      - home
+      - network
+      - pulseaudio
+  bark-monitor-lite:
+    command: bin/bark-monitor-lite
+    command-chain: [snap/command-chain/alsa-launch]
+    plugs:
+      - alsa
+      - audio-playback
+      - audio-record
+      - home
+      - network
+      - pulseaudio
+  bark-monitor-cloud-pair:
+    command: bin/bark-monitor-cloud-pair
+    plugs:
+      - home
+      - network
+  bark-monitor-cloud-pair-gui:
+    command: bin/bark-monitor-cloud-pair-gui
+    # desktop lets the wizard hand its URL to the system browser
+    # (xdg-open); with no browser it still prints the URL.
+    plugs:
+      - desktop
+      - home
+      - network
+  bark-monitor-cloud-record:
+    command: bin/bark-monitor-cloud-record
+    command-chain: [snap/command-chain/alsa-launch]
+    plugs:
+      - alsa
+      - audio-playback
+      - audio-record
+      - home
+      - network
       - pulseaudio

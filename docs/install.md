@@ -25,6 +25,24 @@ sudo snap connect bark-monitor:pulseaudio
 sudo snap connect bark-monitor:audio-record
 ```
 
+The `network` and `home` interfaces connect automatically.
+
+## Snap commands
+
+The snap ships the full command set. Commands other than `bark-monitor`
+are prefixed with the snap name:
+
+```bash
+bark-monitor                          # record with the Telegram bot
+bark-monitor.bark-monitor-lite        # TFLite model, lighter on a Pi
+bark-monitor.bark-monitor-cloud-pair  # pair with the hosted cloud
+bark-monitor.bark-monitor-cloud-record  # record to the hosted cloud
+```
+
+The pip package installs the same tools without the prefix, as
+`bark-monitor-lite`, `bark-monitor-cloud-pair` and
+`bark-monitor-cloud-record`.
+
 ## Pypi
 
 Get from pypi with `pip install bark-monitor`.

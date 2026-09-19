@@ -8,7 +8,7 @@ import {
 } from "./api";
 import { AddDeviceDialog } from "./add_device_dialog";
 import { DevicePaths } from "./device_paths";
-import { pairCommand } from "./onboarding";
+import { PairInstructions } from "./pairing";
 
 interface DevicesProps {
   devices: DeviceOut[];
@@ -106,7 +106,8 @@ export function Devices({
           <DevicePaths />
           <p>
             Use <strong>+ Add device</strong> above, then pair it from
-            the device with <code>bark-monitor-cloud-pair</code>.
+            the device with the pairing wizard
+            (<code>bark-monitor-cloud-pair-gui</code>).
           </p>
         </div>
       ) : (
@@ -173,15 +174,7 @@ export function Devices({
                   <div className="device-body">
                     {device.pairing_code !== null && (
                       <div className="pairing">
-                        <p>
-                          Pair this device by running, on your laptop or
-                          Pi:
-                        </p>
-                        <pre>
-                          <code>
-                            {pairCommand(device.pairing_code)}
-                          </code>
-                        </pre>
+                        <PairInstructions code={device.pairing_code} />
                         <p>
                           To link the cloud Matrix bot (notifications and
                           control in your DM), send the bot:

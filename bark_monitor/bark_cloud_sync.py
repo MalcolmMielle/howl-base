@@ -239,16 +239,25 @@ class BarkCloudSync(BaseSync):
             _append_audio_ack(ack_file, event_hash)
 
 
-def pair_with_cloud(
-    server_url: str, pairing_code: str, device_uid: str
-) -> str:
+def pair_with_cloud(server_url: str, pairing_code: str, device_uid: str) -> str:
     """Claim a pairing code; returns the device token to store in config."""
     response = requests.post(
         f"{server_url.rstrip('/')}/devices/pair",
         json={"pairing_code": pairing_code, "device_uid": device_uid},
         timeout=30,
     )
-    response.raise_for_status()
+    if not response.ok:
+        # Surface the server's own message (FastAPI's {"detail": ...})
+        # so the user sees "already paired as 'X'" rather than a bare
+        # "409 Client Error: Conflict for url: ..." from raise_for_status.
+        detail = None
+        try:
+            detail = response.json().get("detail")
+        except ValueError:
+            pass
+        if detail:
+            raise RuntimeError(str(detail))
+        response.raise_for_status()
     return response.json()["device_token"]
 
 

@@ -180,6 +180,10 @@ def integrity(
     """Chain verification status, aggregated over the selected devices.
 
     Anchored: a pruned device verifies from its retention anchor.
+
+    ``event_count`` mirrors the dashboard stat: dog-related events
+    only (barks, activities) — recording start/stop bookkeeping is
+    verified but not counted.
     """
     devices = _own_devices(connection, user["id"], device_ids)
     verified = True
@@ -187,7 +191,7 @@ def integrity(
     head_hash: str | None = None
     for device in devices:
         events = _device_events(connection, device["id"])
-        event_count += len(events)
+        event_count += chain.mirrored_event_count(events)
         if not retention.anchored_verify_chain(
             connection, device["id"], _raw_events(connection, device["id"])
         ):

@@ -1,15 +1,31 @@
 """FastAPI dependencies: database handle and current user/device."""
 
-import sqlite3
+from collections.abc import Iterator
 from typing import Any
 
 from fastapi import HTTPException, Request
 
 from bark_monitor_cloud import security
+from bark_monitor_cloud.db import ThreadLocalDb
 
 
-def get_db(request: Request) -> sqlite3.Connection:
-    return request.app.state.db
+def get_db(request: Request) -> Iterator[ThreadLocalDb]:
+    """Yield the database facade, rolling back after the request.
+
+    Connections are per-thread and live in the threadpool as long as
+    the process does. A request that dies between ``execute()`` and
+    ``commit()`` would otherwise leave its write transaction open on
+    that thread's connection — holding the SQLite write lock until
+    the thread happens to serve another request, and every other
+    writer then fails with `database is locked` after the busy
+    timeout (observed as 500s on /devices/pair while a device
+    long-polled). The rollback is a no-op when nothing is pending.
+    """
+    db = request.app.state.db
+    try:
+        yield db
+    finally:
+        db.rollback()
 
 
 def get_current_user(request: Request) -> dict[str, Any]:

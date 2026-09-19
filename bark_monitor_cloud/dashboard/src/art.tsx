@@ -144,17 +144,6 @@ export function PiIcon(): ReactNode {
   });
 }
 
-export function HomeAssistantIcon(): ReactNode {
-  return icon({
-    children: (
-      <>
-        <path d="M4.5 11.5 L12 4.5 l7.5 7 V20 h-4.5 v-5.5 h-6 V20 H4.5 Z" />
-        <circle cx="12" cy="12.5" r="1.2" fill="currentColor" stroke="none" />
-      </>
-    ),
-  });
-}
-
 export function ContainerIcon(): ReactNode {
   return icon({
     children: (

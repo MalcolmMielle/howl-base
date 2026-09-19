@@ -51,6 +51,11 @@ async def _digest_loop(app: FastAPI) -> None:
             email_notifier.send_due_digests(app.state.db)
         except Exception as error:  # noqa: BLE001 - the loop must survive
             print(f"[email-notify] digest loop error: {error}", file=sys.stderr)
+            # send_due_digests may have died between its UPDATE and
+            # its commit; this loop runs on the event-loop thread, so
+            # the rollback targets the same thread-local connection
+            # (same discipline as deps.get_db does per request).
+            app.state.db.rollback()
 
 
 def create_app(db_path: str | None = None) -> FastAPI:

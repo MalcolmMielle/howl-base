@@ -8,6 +8,11 @@ Pairing flow:
    leaked code cannot pair a different device).
 3. The device then pushes events with the token.
 
+One machine (DEVICE_UID) is at most one device row. Pairing a new
+row from an already-paired machine *moves* the machine: the old row
+is retired (token rotated, uid freed, fresh pairing code) — see
+``pair_device``.
+
 Device count is tier-gated: free = 1 device, pro = 10 (402 when the
 limit is hit). Audio consent withdrawal deletes all stored audio for
 the device (GDPR Art. 7 promise from 2b).
@@ -130,6 +135,33 @@ def pair_device(body: PairRequest, connection=Depends(get_db)) -> PairResponse:
     if row is None:
         raise HTTPException(status_code=404, detail="unknown pairing code")
 
+    # One physical device may only ever be one cloud device (the
+    # device_uid UNIQUE constraint enforces it). Pairing a *new*
+    # device row from an already-paired machine is the user moving
+    # their recorder to the new row: retire the old row — its token
+    # stops working (the old recorder loses access), the uid is
+    # freed, and a fresh pairing code makes it honestly show as
+    # "waiting to pair": an empty slot to claim with another machine
+    # or delete on the dashboard. Nothing is silently deleted.
+    # A *different account's* row gets a plain 409 with no details:
+    # the pairing endpoint is unauthenticated, the code is the only
+    # credential, and device names must not leak cross-account.
+    clash = connection.execute(
+        "SELECT * FROM devices WHERE device_uid = ? AND id != ?",
+        (body.device_uid, row["id"]),
+    ).fetchone()
+    if clash is not None:
+        if clash["user_id"] != row["user_id"]:
+            raise HTTPException(
+                status_code=409,
+                detail="This device is already paired to another account.",
+            )
+        connection.execute(
+            "UPDATE devices SET device_token = ?, device_uid = NULL,"
+            " pairing_code = ? WHERE id = ?",
+            (security.new_device_token(), security.new_pairing_code(), clash["id"]),
+        )
+
     # Rotate the token on pairing so a reused/leaked old token stops
     # working, and bind the code to this device uid.
     token = security.new_device_token()
@@ -162,22 +194,26 @@ def device_commands(
     its own process, so the wait loop re-checks the table — SQLite
     reads are cheap and the 0.25s step bounds delivery latency.
 
-    Fetch-and-ack: every unfetched row is marked fetched here, stale
-    ones (past the TTL) are dropped (see ``matrix_store.fetch_commands``).
-    Every poll also updates ``devices.last_seen`` — the bot's ``!status``
-    reports liveness from it.
+    Liveness (``devices.last_seen``) is written once on arrival, not
+    in the wait loop: an idle long-poll then holds no write lock
+    while it waits (the loop only reads), and the previous
+    UPDATE-per-re-check multiplied write contention ~100x per poll.
+    ``fetch_commands`` is fetch-and-ack: every unfetched row is
+    marked fetched there, stale ones (past the TTL) are dropped (see
+    ``matrix_store.fetch_commands``). The bot's ``!status`` reports
+    liveness from ``last_seen``.
     """
     from bark_monitor_cloud.config import get_settings
 
     ttl = get_settings().command_ttl_seconds
+    connection.execute(
+        "UPDATE devices SET last_seen = ? WHERE id = ?",
+        (iso(utcnow()), device["id"]),
+    )
+    connection.commit()
     deadline = time.monotonic() + wait
     while True:
-        now = utcnow()
-        connection.execute(
-            "UPDATE devices SET last_seen = ? WHERE id = ?", (iso(now), device["id"])
-        )
-        commands = matrix_store.fetch_commands(connection, device["id"], ttl, now)
-        connection.commit()
+        commands = matrix_store.fetch_commands(connection, device["id"], ttl, utcnow())
         if commands or time.monotonic() >= deadline:
             return CommandsOut(commands=commands)
         time.sleep(0.25)

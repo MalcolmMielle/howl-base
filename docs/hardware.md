@@ -26,10 +26,8 @@ You do not have to buy a Pi:
 
 - **An old laptop or mini PC** with a microphone runs the monitor
   fine: [install the Python package](install.md).
-- **Docker image** — one image for mini PCs, NAS boxes and laptops.
-  Planned.
-- **Home Assistant add-on** — one-click install on the Pi or mini PC
-  that already runs your smart home. Planned.
+- **Docker image** — one image for mini PCs, NAS boxes and laptops:
+  see the [Docker documentation](docker.md).
 
 ## Next
 

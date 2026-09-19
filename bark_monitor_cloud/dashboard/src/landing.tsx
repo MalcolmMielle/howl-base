@@ -3,7 +3,6 @@ import type { FormEvent, ReactNode } from "react";
 import { requestMagicLink } from "./api";
 import {
   ContainerIcon,
-  HomeAssistantIcon,
   Laptop,
   LockIcon,
   PiBoard,
@@ -200,22 +199,12 @@ export function Landing(): ReactNode {
         </div>
         <div className="card install-card">
           <span className="icon-chip">
-            <HomeAssistantIcon />
-          </span>
-          <h3>Home Assistant add-on</h3>
-          <p>
-            One click on the Pi or mini PC that already runs your smart
-            home. <em>Coming soon.</em>
-          </p>
-        </div>
-        <div className="card install-card">
-          <span className="icon-chip">
             <ContainerIcon />
           </span>
           <h3>Docker image</h3>
           <p>
             One image for mini PCs, NAS boxes and old laptops with a USB
-            mic. <em>Coming soon.</em>
+            mic — <a href={`${DOCS}/docker/`}>see the setup</a>.
           </p>
         </div>
       </section>

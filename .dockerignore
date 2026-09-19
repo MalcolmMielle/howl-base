@@ -1,0 +1,31 @@
+# version control / caches
+.git
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.vscode
+.forgejo
+
+# local databases and recordings
+*.db
+*.db-shm
+*.db-wal
+audio
+outputs
+store
+
+# not needed inside the image
+docs
+images
+mkdocs.yml
+tests
+test
+scripts
+snap
+bark_monitor_web
+models
+HANDOFF.md
+PRIVATE_NOTES.md
+parameters.json

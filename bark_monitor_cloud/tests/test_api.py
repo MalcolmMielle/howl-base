@@ -182,6 +182,98 @@ class TestDevices:
         # The code was cleared on pairing: unknown.
         assert again.status_code == 404
 
+    def test_repairing_the_same_device_maps_back_to_its_row(
+        self, client: TestClient
+    ) -> None:
+        """A reinstall keeps the stable device uid, so re-pairing the
+        SAME cloud device (regenerated code) must succeed — the uid is
+        already bound to exactly that row."""
+        pair = _pair(client)
+        regenerated = client.post(
+            f"/devices/{pair['device']['id']}/pairing-code",
+            headers=pair["headers"],
+        )
+        assert regenerated.status_code == 200
+        again = client.post(
+            "/devices/pair",
+            json={
+                "pairing_code": regenerated.json()["pairing_code"],
+                "device_uid": "uid-123",
+            },
+        )
+        assert again.status_code == 200
+        assert again.json()["device_name"] == pair["device"]["name"]
+
+    def test_pairing_a_new_device_row_moves_the_machine(
+        self, client: TestClient
+    ) -> None:
+        """One machine, one cloud device — but a machine may MOVE to a
+        new device row (the user replaced their device entry). It used
+        to crash on the device_uid UNIQUE constraint (500), then to
+        409 with a delete-it-yourself message. Now it pairs, retiring
+        the old row: its recorder token stops working, the uid is
+        freed, and a fresh pairing code makes it show as an honest
+        empty slot instead of a lying 'paired' badge."""
+        pair = _pair(client)  # "Living room" owns uid-123
+        # A second device needs pro (free = 1): fake-provider upgrade.
+        checkout = client.post("/billing/checkout", headers=pair["headers"]).json()
+        client.post(checkout["checkout_url"])
+        second = client.post(
+            "/devices", json={"name": "Kitchen Pi"}, headers=pair["headers"]
+        )
+        assert second.status_code == 201
+        response = client.post(
+            "/devices/pair",
+            json={
+                "pairing_code": second.json()["pairing_code"],
+                "device_uid": "uid-123",
+            },
+        )
+        assert response.status_code == 200
+        assert response.json()["device_name"] == "Kitchen Pi"
+
+        devices = {d["id"]: d for d in client.get(
+            "/devices", headers=pair["headers"]
+        ).json()}
+        old = devices[pair["device"]["id"]]
+        new = devices[second.json()["id"]]
+        # The new row owns the machine; the old row is an empty slot.
+        assert new["pairing_code"] is None
+        assert old["pairing_code"] is not None
+        # The old recorder's token no longer authenticates.
+        poll = client.get(
+            "/devices/commands",
+            headers={"Authorization": f"Bearer {pair['device_token']}"},
+        )
+        assert poll.status_code == 401
+        # The new token does.
+        poll = client.get(
+            "/devices/commands",
+            headers={"Authorization": f"Bearer {response.json()['device_token']}"},
+        )
+        assert poll.status_code == 200
+
+    def test_uid_clash_across_accounts_leaks_no_device_names(
+        self, client: TestClient
+    ) -> None:
+        """A code is the only credential on /devices/pair: an attempt to
+        bind another account's machine must 409 without naming it."""
+        # The owner's machine (uid-123, "Living room") is already paired.
+        _pair(client, "owner@example.com")
+        stranger = _auth_headers(client, "stranger@example.com")
+        device = client.post("/devices", json={"name": "Evil Pi"}, headers=stranger)
+        assert device.status_code == 201
+        response = client.post(
+            "/devices/pair",
+            json={
+                "pairing_code": device.json()["pairing_code"],
+                "device_uid": "uid-123",
+            },
+        )
+        assert response.status_code == 409
+        assert "another account" in response.json()["detail"]
+        assert "Living room" not in response.json()["detail"]
+
     def test_delete_requires_ownership(self, client: TestClient) -> None:
         pair = _pair(client, "owner@example.com")
         other = _auth_headers(client, "other@example.com")
@@ -386,6 +478,78 @@ class TestDashboard:
         ).json()
         assert integrity["verified"] is True
         assert integrity["event_count"] == 2
+
+    def test_event_count_ignores_recording_bookkeeping(
+        self, client: TestClient
+    ) -> None:
+        """"Events mirrored" counts dog-related events only: recording
+        start/stop bookkeeping is mirrored and verified for chain
+        integrity, but a device that only ran briefly shows 0 events
+        mirrored, and a bark inside a session counts once."""
+        pair = _pair(client)
+        token_headers = {"Authorization": f"Bearer {pair['device_token']}"}
+
+        def _event(kind: str, payload: dict, timestamp: str, prev: str) -> dict:
+            return {
+                "timestamp": timestamp,
+                "kind": kind,
+                "payload": payload,
+                "prev_hash": prev,
+                "hash": hash_event(
+                    timestamp, kind, canonical_payload(payload), prev
+                ),
+            }
+
+        def _push(events: list[dict], last_device_event_id: int) -> None:
+            response = client.post(
+                "/ingest/push",
+                json={
+                    "events": events,
+                    "last_device_event_id": last_device_event_id,
+                },
+                headers=token_headers,
+            )
+            assert response.status_code == 200
+
+        # A device switched on and off: mirrored, verified - and zero
+        # events mirrored on the dashboard.
+        start = _event(
+            "recording_start", {}, "2025-06-01T10:00:00+00:00", GENESIS_HASH
+        )
+        stop = _event(
+            "recording_stop", {}, "2025-06-01T10:05:00+00:00", start["hash"]
+        )
+        _push([start, stop], 2)
+        integrity = client.get(
+            "/api/integrity",
+            params={"device_id": pair["device"]["id"]},
+            headers=pair["headers"],
+        ).json()
+        assert integrity["verified"] is True
+        assert integrity["event_count"] == 0
+        assert integrity["head_hash"] == stop["hash"]
+
+        # A bark counts; the session around it still does not.
+        start2 = _event(
+            "recording_start", {}, "2025-06-01T11:00:00+00:00", stop["hash"]
+        )
+        bark = _event(
+            "bark",
+            {"seconds": 5, "day": "2025-06-01"},
+            "2025-06-01T11:01:00+00:00",
+            start2["hash"],
+        )
+        stop2 = _event(
+            "recording_stop", {}, "2025-06-01T11:05:00+00:00", bark["hash"]
+        )
+        _push([start2, bark, stop2], 5)
+        integrity = client.get(
+            "/api/integrity",
+            params={"device_id": pair["device"]["id"]},
+            headers=pair["headers"],
+        ).json()
+        assert integrity["verified"] is True
+        assert integrity["event_count"] == 1
 
     def test_cross_user_isolation(self, client: TestClient) -> None:
         pair = _pair(client, "owner@example.com")

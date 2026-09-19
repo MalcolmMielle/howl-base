@@ -7,6 +7,7 @@ command poller applies `!stop`/`!start`/`!pause`/`!unpause` sent in
 the registered DM (see bark_monitor.cloud_control).
 """
 
+import logging
 import time
 
 from bark_monitor import logger
@@ -17,6 +18,10 @@ from bark_monitor.recorders.yamnet_recorder import YamnetRecorder
 
 
 def main() -> None:
+    # Headless entry point: without this, only WARNING+ ever reaches the
+    # console and "Recording started"/"detected <label>" stay invisible.
+    logging.basicConfig(level=logging.INFO)
+
     parameters = parse_cli_args(Parameters)
 
     sync_service = build_sync_service(parameters)

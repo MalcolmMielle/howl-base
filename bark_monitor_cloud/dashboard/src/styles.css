@@ -842,6 +842,26 @@ button.danger.subtle {
   margin: 0.5rem 0;
 }
 
+.pairing-code {
+  padding: 0.35rem 0.6rem;
+  background: #f3f2e9;
+  border-radius: var(--radius);
+  word-break: break-all;
+}
+
+.headless-pair {
+  margin-top: 0.75rem;
+}
+
+.headless-pair summary {
+  cursor: pointer;
+  color: #6e6a60;
+}
+
+.headless-pair p {
+  margin: 0.5rem 0 0.25rem;
+}
+
 .consent {
   margin-top: 1.25rem;
 }

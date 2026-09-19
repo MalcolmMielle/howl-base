@@ -10,7 +10,7 @@ loads from third parties (GDPR-minimal).
 
 - **Landing** — the conversion page: pitch, what-you-need summary
   (Pi 4/5 + USB mic, ~CHF 60, link to the docs hardware guide),
-  install options (snap, Home Assistant add-on, Docker), pricing,
+  install options (snap, Docker), pricing,
   magic-link sign-in form.
 - **Verify** — consumes a one-time sign-in token (from the emailed
   link) and stores the session JWT in `localStorage`.

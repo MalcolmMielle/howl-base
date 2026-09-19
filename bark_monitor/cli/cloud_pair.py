@@ -32,6 +32,30 @@ def stable_device_uid(config_path: Path) -> str:
     return uid
 
 
+def pair_and_save(
+    config_path: Path,
+    server_url: str,
+    pairing_code: str,
+    device_uid: str | None = None,
+) -> str:
+    """Claim a pairing code and persist the device token in the config.
+
+    Shared by the pair CLI and the pairing wizard (cloud_pair_gui) so
+    both write the config exactly the same way.
+    """
+    saved = Parameters.read(config_path)
+    uid = device_uid or stable_device_uid(config_path)
+
+    if saved.cloud_parameters is None:
+        saved.cloud_parameters = CloudParameters(server_url=server_url)
+    saved.cloud_parameters.server_url = server_url
+
+    token = pair_with_cloud(server_url, pairing_code, uid)
+    saved.cloud_parameters.device_token = token
+    saved.save(config_path)
+    return token
+
+
 @dataclass(kw_only=True)
 class PairParameters:
     config_file: Path
@@ -43,24 +67,12 @@ class PairParameters:
 
 def main() -> None:
     parameters = tyro.cli(PairParameters)
-    config_path = Path(parameters.config_file)
-    saved = Parameters.read(config_path)
-
-    device_uid = parameters.device_uid or stable_device_uid(config_path)
-
-    if saved.cloud_parameters is None:
-        saved.cloud_parameters = CloudParameters(
-            server_url=parameters.server_url
-        )
-    saved.cloud_parameters.server_url = parameters.server_url
-
-    token = pair_with_cloud(
+    pair_and_save(
+        Path(parameters.config_file),
         parameters.server_url,
         parameters.pairing_code,
-        device_uid,
+        parameters.device_uid,
     )
-    saved.cloud_parameters.device_token = token
-    saved.save(config_path)
     logger.info("Paired with the bark_monitor cloud; token saved to config.")
 
 

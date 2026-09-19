@@ -16,6 +16,7 @@ import concurrent.futures
 import sqlite3
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -80,7 +81,11 @@ def _seed_device_with_events(db: str, client: TestClient) -> dict[str, Any]:
         headers={"Authorization": f"Bearer {device_token}"},
     )
     assert r.status_code == 200, r.text
-    return {"headers": headers, "device_id": dev["id"]}
+    return {
+        "headers": headers,
+        "device_id": dev["id"],
+        "device_token": device_token,
+    }
 
 
 def test_parallel_dashboard_reads_never_500(tmp_path: Path) -> None:
@@ -116,3 +121,53 @@ def test_parallel_dashboard_reads_never_500(tmp_path: Path) -> None:
         f"{len(errors)} request(s) failed under parallel load "
         f"(shared-connection race):\n" + "\n".join(errors[:5])
     )
+
+
+def test_failed_request_releases_the_write_lock(tmp_path: Path) -> None:
+    """Regression: writers failed with `database is locked` (500s on
+    /devices/pair and the commands long-poll) while a device polled.
+
+    A request that died between execute() and commit() used to leave
+    its write transaction open on a pooled thread's connection,
+    holding the SQLite write lock until that thread happened to
+    serve another request. The get_db dependency now rolls back on
+    request teardown, so a crashed request cannot wedge the database.
+    """
+    db = str(tmp_path / "leak.db")
+    app = create_app(db)
+    # Let the crashing endpoint return its 500 instead of raising
+    # through TestClient — the point is what the server does after.
+    client = TestClient(app, raise_server_exceptions=False)
+    ctx = _seed_device_with_events(db, client)
+    device_headers = {"Authorization": f"Bearer {ctx['device_token']}"}
+
+    # A long-poll whose helper dies mid-transaction: it wrote rows on
+    # the request's connection, then raised before committing — the
+    # generic shape of the leak (the original report was last_seen's
+    # UPDATE left open when fetch_commands failed).
+    device_id = ctx["device_id"]
+
+    def write_then_die(connection: Any, *args: Any, **kwargs: Any) -> list[str]:
+        connection.execute(
+            "UPDATE devices SET location = 'mid-write' WHERE id = ?",
+            (device_id,),
+        )
+        raise sqlite3.OperationalError("boom")
+
+    with patch(
+        "bark_monitor_cloud.matrix_store.fetch_commands",
+        side_effect=write_then_die,
+    ):
+        response = client.get("/devices/commands?wait=0", headers=device_headers)
+    assert response.status_code == 500
+
+    # A writer on a *different* connection (this test thread has its
+    # own) must succeed immediately. Before the teardown rollback it
+    # blocked on the leaked write lock until the busy timeout raised
+    # `database is locked`.
+    facade = app.state.db
+    facade.execute(
+        "UPDATE devices SET location = 'here' WHERE id = ?",
+        (ctx["device_id"],),
+    )
+    facade.commit()

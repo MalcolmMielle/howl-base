@@ -122,6 +122,8 @@ class WaveRecorder(BaseRecorder):
 
             self._nn_frames = []
 
+        self._stop_stream()
+
     def _frames_to_waveform(self, frames: list[bytes]) -> np.ndarray:
         """Concatenate raw PCM chunks into one int16 waveform array."""
         raw = b"".join(frames)
@@ -188,11 +190,6 @@ class WaveRecorder(BaseRecorder):
             self._bark_logger.error(
                 "Error " + str(e) + "sending data to http address: " + self._http_url
             )
-
-            # remove temporary recording
-            self._nn_frames = []
-
-        self._stop_stream()
 
     def _analyse_recording(self, nn_recording: Path) -> None:
         label = self._detect(nn_recording)
