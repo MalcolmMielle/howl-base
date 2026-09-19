@@ -270,7 +270,7 @@ export function Landing(): ReactNode {
           <span className="icon-chip">
             <WaveIcon />
           </span>
-          <h3>Honest numbers</h3>
+          <h3>Real numbers</h3>
           <p>
             The detector knows a bark from a meow — and a passing truck. You
             get barking seconds, not noise.
