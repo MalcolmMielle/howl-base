@@ -289,7 +289,8 @@ export function Landing(): ReactNode {
       </section>
 
       <p className="fine">
-        Already have a sign-in link? Open it from your inbox and you are in.
+        Already have a sign-in link? Open it from your inbox — it works once
+        and expires after 30 minutes. After that, request a fresh one above.
       </p>
     </div>
   );

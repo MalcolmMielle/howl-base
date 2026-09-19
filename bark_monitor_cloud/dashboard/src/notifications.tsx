@@ -278,20 +278,43 @@ export function Notifications({
       </div>
 
       <div className="card notifications">
-        <label htmlFor="notification-channel">Channel</label>
-        <select
-          id="notification-channel"
-          value={channel}
-          onChange={(event) =>
-            setChannel(event.target.value as ChannelId)
-          }
+        <div
+          className="channel-list"
+          role="radiogroup"
+          aria-label="Notification channel"
         >
           {CHANNELS.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.label}
-            </option>
+            <button
+              key={entry.id}
+              type="button"
+              role="radio"
+              aria-checked={channel === entry.id}
+              className={
+                channel === entry.id
+                  ? "channel-card selected"
+                  : "channel-card"
+              }
+              onClick={() => setChannel(entry.id)}
+            >
+              <span className="channel-name">{entry.label}</span>
+              <span
+                className={
+                  status !== null && status.configured && status.linked
+                    ? "channel-state connected"
+                    : "channel-state"
+                }
+              >
+                {status === null
+                  ? "Loading…"
+                  : !status.configured
+                    ? "Not available"
+                    : status.linked
+                      ? "Connected"
+                      : "Not connected"}
+              </span>
+            </button>
           ))}
-        </select>
+        </div>
         <p className="fine">
           More channels (web push, email) will appear here.
         </p>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { storedToken, storeToken, type Me } from "./api";
 
@@ -101,6 +101,34 @@ interface ShellProps {
 
 export function Shell({ auth, view, me, children }: ShellProps): ReactNode {
   const signedIn = auth.signedIn;
+  const navRef = useRef<HTMLDivElement>(null);
+  const indicatorRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    // Slide the underline to the active tab. Position is measured from
+    // the DOM because tab widths change (e.g. "Subscription • Pro" once
+    // the tier loads), so a ResizeObserver re-measures on any relayout.
+    const nav = navRef.current;
+    const indicator = indicatorRef.current;
+    if (nav === null || indicator === null) {
+      return;
+    }
+    const update = (): void => {
+      const active = nav.querySelector<HTMLAnchorElement>(".nav-link.active");
+      if (active === null) {
+        indicator.style.opacity = "0";
+        return;
+      }
+      indicator.style.opacity = "1";
+      indicator.style.width = `${active.offsetWidth}px`;
+      indicator.style.transform = `translateX(${active.offsetLeft}px)`;
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(nav);
+    nav.querySelectorAll(".nav-link").forEach((link) => observer.observe(link));
+    return () => observer.disconnect();
+  }, [view, signedIn]);
   return (
     <div className="shell">
       <header className="topbar">
@@ -112,7 +140,8 @@ export function Shell({ auth, view, me, children }: ShellProps): ReactNode {
           <span aria-hidden="true">🐕</span> Bark monitor
         </a>
         {signedIn ? (
-          <nav className="nav">
+          <nav className="nav" ref={navRef}>
+            <span className="nav-indicator" ref={indicatorRef} aria-hidden="true" />
             {NAV_LINKS.map((link) => {
               const label =
                 link.view === "billing" && me
