@@ -5,7 +5,7 @@ import numpy as np
 
 from bark_monitor.base_sync import BaseSync
 from bark_monitor.recorders.wave_recorder import WaveRecorder
-from bark_monitor.recorders.yamnet_model import INT16_MAX, WINDOW_SAMPLES, YamnetModel
+from bark_monitor.recorders.yamnet_model import YamnetModel
 
 
 class YamnetLiteRecorder(WaveRecorder):
@@ -27,14 +27,14 @@ class YamnetLiteRecorder(WaveRecorder):
             sampling_time_bark_seconds=None,
             http_url=http_url,
             framerate=framerate,
-            chunk=WINDOW_SAMPLES,
+            chunk=YamnetModel.WINDOW_SAMPLES,
             send_text_callback=send_text_callback,
         )
 
     def _detect_waveform(self, waveform: np.ndarray) -> str:
-        data = waveform / np.float32(INT16_MAX)
+        data = waveform / np.float32(YamnetModel.INT16_MAX)
 
-        if data.shape[0] != WINDOW_SAMPLES:
+        if data.shape[0] != YamnetModel.WINDOW_SAMPLES:
             raise RuntimeError("Wrong sample size for tf lite Yamnet model")
 
         scores = self._model.score_window(np.float32(data))
