@@ -149,6 +149,9 @@ export const deleteDevice = (id: number): Promise<void> =>
 export const newPairingCode = (id: number): Promise<DeviceOut> =>
   request<DeviceOut>(`/devices/${id}/pairing-code`, { method: "POST" });
 
+export const unpairDevice = (id: number): Promise<DeviceOut> =>
+  request<DeviceOut>(`/devices/${id}/unpair`, { method: "POST" });
+
 export interface MatrixStatus {
   configured: boolean;
   bot_user_id: string;

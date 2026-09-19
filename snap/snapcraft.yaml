@@ -118,6 +118,12 @@ apps:
       - network
   bark-monitor-cloud-record:
     command: bin/bark-monitor-cloud-record
+    # An always-on systemd service: recording starts at install, comes
+    # back after a reboot, and never needs a terminal. On first start it
+    # runs the pairing wizard (in-process) and logs its URL — the one
+    # interactive step of the setup.
+    daemon: simple
+    restart-condition: always
     command-chain: [snap/command-chain/alsa-launch]
     plugs:
       - alsa
@@ -125,4 +131,7 @@ apps:
       - audio-record
       - home
       - network
+      # the pairing wizard binds all interfaces so its URL is reachable
+      # from a browser on the network (headless Pi)
+      - network-bind
       - pulseaudio

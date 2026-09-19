@@ -1,3 +1,4 @@
+import socket
 import threading
 import time
 import unittest
@@ -13,7 +14,7 @@ import requests
 from bark_monitor import bark_cloud_sync
 from bark_monitor.cli import cloud_pair, cloud_pair_gui
 from bark_monitor.cli.cloud_pair import pair_and_save, stable_device_uid
-from bark_monitor.cli.cloud_pair_gui import parse_pairing_input
+from bark_monitor.cli.cloud_pair_gui import parse_pairing_input, run_wizard
 from bark_monitor.cli.get_param import Parameters
 
 
@@ -230,6 +231,99 @@ class TestWizardHttp(unittest.TestCase):
             self.assertIn("Where is your cloud?", body)
             self.assertIn("Pairing failed", body)
             self.assertIn('name="code" value="ABC12345"', body)
+
+
+class TestRunWizard(unittest.TestCase):
+    """run_wizard — the callable the recorder embeds when unpaired."""
+
+    def _free_port(self) -> int:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            return sock.getsockname()[1]
+
+    def test_returns_true_and_pairs_after_a_successful_post(self) -> None:
+        with TemporaryDirectory() as tmp:
+            config_path = _write_config(Path(tmp))
+            port = self._free_port()
+            # A fixed wizard token and a fixed port make the URL knowable
+            # without scraping stdout.
+            with patch.object(
+                cloud_pair_gui.secrets, "token_urlsafe", return_value="tok"
+            ):
+                with patch.object(
+                    cloud_pair_gui, "pair_and_save", return_value="tok123"
+                ) as fake_save:
+                    result: dict[str, bool] = {}
+                    thread = threading.Thread(
+                        target=lambda: result.__setitem__(
+                            "paired",
+                            run_wizard(
+                                config_path,
+                                host="127.0.0.1",
+                                port=port,
+                                open_browser=False,
+                                success_note="Recording starts now.",
+                            ),
+                        ),
+                        daemon=True,
+                    )
+                    thread.start()
+                    url = f"http://127.0.0.1:{port}/tok/"
+                    # Wait until the wizard accepts requests.
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        try:
+                            with urllib.request.urlopen(url, timeout=1):
+                                break
+                        except OSError:
+                            time.sleep(0.05)
+                    else:
+                        self.fail("the wizard never came up")
+                    request = urllib.request.Request(
+                        url + "pair",
+                        data=urlencode(
+                            {
+                                "pairing": (
+                                    "https://cloud.example.com/pair#ABC12345"
+                                )
+                            }
+                        ).encode("utf-8"),
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(request, timeout=5) as response:
+                        self.assertEqual(response.status, 200)
+                        body = response.read().decode("utf-8")
+                    self.assertIn("Paired", body)
+                    self.assertIn("Recording starts now.", body)
+                    thread.join(timeout=5)
+            self.assertTrue(result.get("paired"))
+            fake_save.assert_called_once_with(
+                config_path, "https://cloud.example.com", "ABC12345"
+            )
+
+    def test_returns_false_when_no_pairing_happened(self) -> None:
+        with TemporaryDirectory() as tmp:
+            config_path = _write_config(Path(tmp))
+
+            class FakeServer:
+                server_port = 0
+
+                def __init__(self, *args: object) -> None:
+                    pass
+
+                def serve_forever(self) -> None:
+                    pass  # nobody pairs; the wizard would block forever
+
+                def server_close(self) -> None:
+                    pass
+
+            with patch.object(
+                cloud_pair_gui, "ThreadingHTTPServer", FakeServer
+            ):
+                paired = run_wizard(
+                    config_path, host="127.0.0.1", open_browser=False
+                )
+            self.assertFalse(paired)
 
 
 class TestPairWithCloudSurfacesServerMessages(unittest.TestCase):

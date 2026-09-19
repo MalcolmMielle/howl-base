@@ -1,3 +1,4 @@
+import os
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -5,6 +6,8 @@ from typing import Self, TypeVar
 
 import jsonpickle
 import tyro
+
+from bark_monitor import logger
 
 T = TypeVar("T")
 
@@ -112,3 +115,47 @@ class Parameters:
             lines = file.read()
             parameters: Parameters = jsonpickle.decode(lines)  # type: ignore
         return parameters
+
+
+def default_config_path() -> Path:
+    """Config location when no ``--config-file`` is given.
+
+    Under the snap's ``bark-monitor-cloud-record`` daemon ``SNAP_DATA`` is
+    set and points at the snap's writable data dir (``/var/snap/...``),
+    which survives reinstalls and is not tied to a login session — the
+    daemon has no terminal to receive a path through. Everywhere else a
+    per-user data dir is used.
+    """
+    snap_data = os.environ.get("SNAP_DATA")
+    if snap_data:
+        return Path(snap_data) / "parameters.json"
+    xdg_data = os.environ.get("XDG_DATA_HOME")
+    base = Path(xdg_data) if xdg_data else Path.home() / ".local/share"
+    return base / "bark-monitor" / "parameters.json"
+
+
+def load_or_bootstrap_parameters() -> tuple[Parameters, Path]:
+    """Load the config the recorder runs on, creating one if it does not exist.
+
+    Zero-setup entry points (the snap daemon, the docker image) call this
+    instead of :func:`parse_cli_args`: the config comes from
+    ``--config-file`` when given, otherwise :func:`default_config_path`;
+    a missing file is created with default folders next to it (the
+    pairing wizard then fills in the cloud credentials). ``parse_cli_args``
+    keeps its interactive ``tyro`` behavior for the other entry points.
+    """
+    if "--config-file" in sys.argv:
+        config_path = Path(sys.argv[sys.argv.index("--config-file") + 1])
+    else:
+        config_path = default_config_path()
+    if config_path.exists():
+        return Parameters.read(config_path), config_path
+    logger.info(
+        f"No config file at {config_path}; creating one with default folders."
+    )
+    parameters = Parameters(
+        output_folder=config_path.parent / "outputs",
+        config_folder=config_path.parent,
+    )
+    parameters.save(config_path)
+    return parameters, config_path

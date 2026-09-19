@@ -36,12 +36,35 @@ are prefixed with the snap name:
 bark-monitor                          # record with the Telegram bot
 bark-monitor.bark-monitor-lite        # TFLite model, lighter on a Pi
 bark-monitor.bark-monitor-cloud-pair  # pair with the hosted cloud
-bark-monitor.bark-monitor-cloud-record  # record to the hosted cloud
+bark-monitor.bark-monitor-cloud-record  # record to the hosted cloud (service)
+```
+
+### Hosted cloud: nothing to launch
+
+`bark-monitor-cloud-record` installs as an always-on service: it
+starts with `snap install`, comes back after a reboot, and needs no
+config file — one is created with default folders on first start.
+Until the device is paired, the service runs the
+[pairing wizard](cloud.md#pairing-a-device) and logs its URL:
+
+```bash
+snap logs bark-monitor.bark-monitor-cloud-record
+```
+
+Open the URL in a browser, paste the pairing code from the dashboard,
+and recording starts by itself. Stop and start it like any snap
+service:
+
+```bash
+snap stop bark-monitor.bark-monitor-cloud-record
+snap start bark-monitor.bark-monitor-cloud-record
 ```
 
 The pip package installs the same tools without the prefix, as
 `bark-monitor-lite`, `bark-monitor-cloud-pair` and
-`bark-monitor-cloud-record`.
+`bark-monitor-cloud-record`. There it is a foreground command (still
+zero-setup: the config and the pairing wizard are handled the same
+way).
 
 ## Pypi
 

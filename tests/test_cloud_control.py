@@ -1,4 +1,7 @@
 import unittest
+from unittest.mock import MagicMock, patch
+
+import requests
 
 from bark_monitor.cloud_control import CommandPoller
 
@@ -103,6 +106,62 @@ class TestCommandPollerParameters(unittest.TestCase):
             "http://cloud.example.com", "token", FakeRecorder(), timeout=3.0
         )
         self.assertEqual(poller._timeout, 3.0)
+
+
+class TestCommandPollerRevoked(unittest.TestCase):
+    """A 401 means the pairing was reset from the dashboard: the poller
+    must stop retrying and signal ``revoked`` so the recorder can
+    re-pair. Everything else stays a retried transient failure."""
+
+    def setUp(self) -> None:
+        self.recorder = FakeRecorder()
+        self.poller = CommandPoller(
+            server_url="http://cloud.example.com",
+            device_token="token",
+            recorder=self.recorder,  # type: ignore[arg-type]
+            retry_delay=0,
+        )
+
+    def _http_error(self, status: int) -> requests.HTTPError:
+        return requests.HTTPError(f"{status}", response=MagicMock(status_code=status))
+
+    def test_401_sets_revoked_and_stops_polling(self) -> None:
+        with patch(
+            "bark_monitor.cloud_control.requests.get",
+            side_effect=self._http_error(401),
+        ):
+            self.poller.run()
+        self.assertTrue(self.poller.revoked.is_set())
+
+    def test_server_error_is_retried_not_revoked(self) -> None:
+        calls: list[int] = []
+
+        def failing_get(*args: object, **kwargs: object) -> None:
+            calls.append(1)
+            self.poller.stop()  # end the loop after the first attempt
+            raise self._http_error(503)
+
+        with patch(
+            "bark_monitor.cloud_control.requests.get", side_effect=failing_get
+        ):
+            self.poller.run()
+        self.assertFalse(self.poller.revoked.is_set())
+        self.assertEqual(len(calls), 1)
+
+    def test_connection_error_is_retried_not_revoked(self) -> None:
+        calls: list[int] = []
+
+        def failing_get(*args: object, **kwargs: object) -> None:
+            calls.append(1)
+            self.poller.stop()
+            raise requests.ConnectionError("cloud unreachable")
+
+        with patch(
+            "bark_monitor.cloud_control.requests.get", side_effect=failing_get
+        ):
+            self.poller.run()
+        self.assertFalse(self.poller.revoked.is_set())
+        self.assertEqual(len(calls), 1)
 
 
 if __name__ == "__main__":

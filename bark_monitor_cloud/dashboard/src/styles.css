@@ -946,6 +946,13 @@ button.danger.subtle {
   margin: 0.25rem 0.5rem 0.25rem 0;
 }
 
+/* Side-by-side subtle actions on a paired device row. */
+.device-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 .verify {
   max-width: 30rem;
   margin: 2rem auto;

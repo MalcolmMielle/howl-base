@@ -15,6 +15,10 @@ The poller runs for the life of the program, *including while paused
 or stopped*: otherwise a stopped recorder could never be restarted.
 It is a daemon thread and never raises into the recorder — a cloud
 outage only means control is unavailable, never that recording stops.
+The one non-transient failure is a 401: the device token no longer
+exists server-side (the pairing was reset from the dashboard), so the
+poller stops retrying and sets ``revoked`` for the recorder to
+re-run its pairing wizard.
 """
 
 import threading
@@ -56,6 +60,10 @@ class CommandPoller(threading.Thread):
         self._retry_delay = retry_delay
         self._timeout = self._wait + 10.0 if timeout is None else timeout
         self._stopped = threading.Event()
+        # Set when the cloud rejects the token (401): the pairing was
+        # reset from the dashboard, and the recorder reacts by
+        # re-running the pairing wizard (see cloud_record.main).
+        self.revoked = threading.Event()
 
     def stop(self) -> None:
         self._stopped.set()
@@ -67,12 +75,28 @@ class CommandPoller(threading.Thread):
                 commands = self._fetch()
                 for command in commands:
                     self.apply(command)
+            except requests.HTTPError as error:
+                response = error.response
+                if response is not None and response.status_code == 401:
+                    # Definitive, not transient: the token no longer
+                    # exists server-side. Retrying can never succeed.
+                    logger.warning(
+                        "cloud rejected the device token — the pairing"
+                        " was reset from the dashboard. Re-pairing is"
+                        " required."
+                    )
+                    self.revoked.set()
+                    return
+                self._retry(error)
             except Exception as error:  # noqa: BLE001
-                logger.warning(
-                    f"cloud command poll failed, retrying in"
-                    f" {self._retry_delay}s: {error}"
-                )
-                self._stopped.wait(self._retry_delay)
+                self._retry(error)
+
+    def _retry(self, error: Exception) -> None:
+        logger.warning(
+            f"cloud command poll failed, retrying in"
+            f" {self._retry_delay}s: {error}"
+        )
+        self._stopped.wait(self._retry_delay)
 
     def _fetch(self) -> list[str]:
         response = requests.get(

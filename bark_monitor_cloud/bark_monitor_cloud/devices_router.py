@@ -11,7 +11,10 @@ Pairing flow:
 One machine (DEVICE_UID) is at most one device row. Pairing a new
 row from an already-paired machine *moves* the machine: the old row
 is retired (token rotated, uid freed, fresh pairing code) — see
-``pair_device``.
+``pair_device``. The dashboard can also unpair a device itself
+(``unpair_device``): the headless recorder notices the dead token on
+its next poll and re-runs its pairing wizard, so a device can be
+moved to a new account or server entirely from the cloud.
 
 Device count is tier-gated: free = 1 device, pro = 10 (402 when the
 limit is hit). Audio consent withdrawal deletes all stored audio for
@@ -241,6 +244,37 @@ def new_pairing_code(
     connection.execute(
         "UPDATE devices SET pairing_code = ? WHERE id = ?",
         (security.new_pairing_code(), device_id),
+    )
+    connection.commit()
+    return _device_out(connection, device_id)
+
+
+@router.post("/{device_id}/unpair", response_model=DeviceOut)
+def unpair_device(
+    device_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+    connection=Depends(get_db),
+) -> DeviceOut:
+    """Cloud-initiated re-pair: reset the pairing from the dashboard.
+
+    The recorder may run headless (snap daemon, docker), so moving it
+    to a new server or account is driven from the cloud, not the
+    device: rotate the device token — the running recorder's next
+    poll gets a 401 and it re-runs its pairing wizard — free the
+    device uid, and issue a fresh pairing code, leaving the row an
+    honest "waiting to pair" slot exactly like ``pair_device`` leaves
+    a retired row.
+    """
+    row = connection.execute(
+        "SELECT id FROM devices WHERE id = ? AND user_id = ?",
+        (device_id, user["id"]),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="no such device")
+    connection.execute(
+        "UPDATE devices SET device_token = ?, device_uid = NULL,"
+        " pairing_code = ? WHERE id = ?",
+        (security.new_device_token(), security.new_pairing_code(), device_id),
     )
     connection.commit()
     return _device_out(connection, device_id)

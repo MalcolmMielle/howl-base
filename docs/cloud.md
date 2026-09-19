@@ -33,15 +33,28 @@ recommended:
 
 1. On the dashboard, create a device. You get a pairing link (and the
    8-character code inside it).
-2. On the device, run `bark-monitor-cloud-pair-gui`. A pairing wizard
-   opens in your browser (on a Pi with a desktop it is also in the
-   applications menu as *Bark Monitor — Pair with cloud*).
+2. On the device, open the pairing wizard:
+   * **Snap**: nothing to launch — the `bark-monitor-cloud-record`
+     service starts at install and, until paired, *is* the wizard. Its
+     URL is one command away:
+     `snap logs bark-monitor.bark-monitor-cloud-record`.
+   * **Docker** ([compose](docker.md)): same idea — the container
+     prints the wizard URL in `docker compose logs`.
+   * **Pip / desktop**: run `bark-monitor-cloud-record`, or
+     `bark-monitor-cloud-pair-gui` (on a Pi with a desktop it is also
+     in the applications menu as *Bark Monitor — Pair with cloud*).
 3. Paste the pairing link (or just the code — the wizard then asks for
    the cloud address) and click **Pair**.
 
+No config file needs to exist beforehand: the recorder creates one
+with default folders on first start, and the wizard fills in the
+cloud credentials.
+
 The wizard exchanges the code for a long-lived device token and saves
 it in your [config file](record.md#set-up-the-configuration-file)
-under `cloud_parameters`, then exits. Re-running it re-pairs (useful
+under `cloud_parameters`, then recording starts by itself (under the
+snap service or docker; as a foreground command the recorder you
+launched carries on). Re-running the wizard re-pairs (useful
 after a reinstall: a stable machine id stored next to the config makes
 the device map back to the same cloud device). Pairing a *new* device
 entry from the same machine moves the machine there: the previous
@@ -60,6 +73,18 @@ bark-monitor-cloud-pair \
 ```
 
 Both paths write the config exactly the same way.
+
+### Resetting the pairing from the cloud
+
+A paired device can be re-paired without touching it — including
+headless recorders running under the snap service or docker. On the
+dashboard, open the device and click **Reset pairing…**: its token
+stops working immediately, and the recorder notices on its next poll,
+stops recording, and starts the pairing wizard again (its URL lands in
+the service logs, exactly like at install time). Paste the new pairing
+code — from the same account or from a different account or server
+entirely — and recording resumes there. The device's local history
+stays on the machine; only new events go to the newly paired cloud.
 
 ## Enabling the sync
 

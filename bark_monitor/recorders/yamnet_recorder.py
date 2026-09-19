@@ -11,7 +11,7 @@ from bark_monitor.recorders.yamnet_model import YamnetModel
 class YamnetRecorder(WaveRecorder):
     """A recorder using [Yamnet](https://tfhub.dev/google/lite-model/yamnet/classification/tflite/1) to
     detect dog barks.
-    """
+    """  # noqa: E501
 
     def __init__(
         self,

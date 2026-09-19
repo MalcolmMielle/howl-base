@@ -12,12 +12,20 @@ under a one-time random URL path (like a Jupyter token) so nothing
 else on the machine can drive the pairing. On success the wizard
 serves a confirmation page and exits.
 
+Besides the standalone command, the recorder itself starts the wizard
+in-process when it finds no pairing (see
+``bark_monitor.cli.cloud_record``): under the snap daemon or docker
+the wizard is the setup UI — its URL lands in the logs, the user
+opens it from any browser on the network, and recording starts as
+soon as the pair succeeds.
+
 Headless machines (a Pi over SSH): pass ``--host`` to expose the
 wizard on the network, or keep localhost and reach it through an SSH
 tunnel — the URL is printed to the terminal either way.
 """
 
 import secrets
+import socket
 import threading
 import webbrowser
 from collections.abc import Callable
@@ -108,15 +116,13 @@ expires in 60 minutes.</p>
     return _page(body)
 
 
-def success_page() -> bytes:
-    return _page("""
+def success_page(note: str) -> bytes:
+    return _page(f"""
 <h1>Paired</h1>
 <div class="card">
   <p class="ok">This device is now paired with the bark_monitor cloud
   and its token is saved in the config file.</p>
-  <p>Start (or restart) the recorder with
-  <code>bark-monitor-cloud-record</code> and events will mirror to the
-  dashboard. You can close this page.</p>
+  <p>{note}</p>
 </div>
 """)
 
@@ -163,6 +169,15 @@ class _WizardState:
         self.config_path = config_path
         self.token = secrets.token_urlsafe(16)
         self.server: ThreadingHTTPServer | None = None
+        # Flipped when a pair succeeds: run_wizard reports it to its caller.
+        self.paired = False
+        # Shown on the success page; the in-recorder wizard overrides it
+        # with "recording starts now".
+        self.success_note = (
+            "Start (or restart) the recorder with"
+            " <code>bark-monitor-cloud-record</code> and events will"
+            " mirror to the dashboard. You can close this page."
+        )
 
 
 def make_handler(state: _WizardState) -> type[BaseHTTPRequestHandler]:
@@ -204,7 +219,8 @@ def make_handler(state: _WizardState) -> type[BaseHTTPRequestHandler]:
                     )
                 )
                 return
-            self._send(success_page())
+            self._send(success_page(state.success_note))
+            state.paired = True
             # Shutdown from a helper thread: shutdown() blocks until
             # the serve_forever loop in the main thread notices it.
             server = state.server
@@ -290,6 +306,67 @@ class WizardParameters:
     """Do not open the browser; print the URL instead (headless setups)."""
 
 
+def _lan_ip() -> str | None:
+    """This machine's address on the LAN, best-effort.
+
+    A UDP connect sends no traffic — it only makes the OS pick a route
+    and report the local endpoint. The remote address is TEST-NET-1,
+    chosen precisely because it is never routed.
+    """
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("192.0.2.1", 9))
+            return sock.getsockname()[0]
+    except OSError:
+        return None
+
+
+def run_wizard(
+    config_path: Path,
+    *,
+    host: str = "127.0.0.1",
+    port: int = 0,
+    open_browser: bool = True,
+    success_note: str | None = None,
+) -> bool:
+    """Serve the wizard until pairing succeeds, or the user gives up.
+
+    Returns True when the device was paired and the token saved. The
+    recorder calls this in-process when it finds no pairing: the wizard
+    runs inside it (snap daemon, docker), so pairing is not a second
+    command the user has to remember.
+
+    With ``host="0.0.0.0"`` the URL is printed for localhost and for
+    the machine's LAN address — on a headless box that line in the
+    logs is the user's entry point.
+    """
+    state = _WizardState(Path(config_path))
+    if success_note is not None:
+        state.success_note = success_note
+    httpd = ThreadingHTTPServer((host, port), make_handler(state))
+    state.server = httpd
+    display_host = "127.0.0.1" if host in ("localhost", "0.0.0.0", "::") else host
+    urls = [f"http://{display_host}:{httpd.server_port}/{state.token}/"]
+    if host in ("0.0.0.0", "::"):
+        lan = _lan_ip()
+        if lan is not None:
+            urls.append(f"http://{lan}:{httpd.server_port}/{state.token}/")
+    # The logger has no handler configured on the device: the URL is
+    # the wizard's lifeline, print it unconditionally (flushed: a
+    # piped/redirected stdout is block-buffered otherwise).
+    for url in urls:
+        print(f"Pairing wizard: {url}", flush=True)
+    if open_browser:
+        webbrowser.open(urls[0])
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()
+    return state.paired
+
+
 def main() -> None:
     parameters = tyro.cli(WizardParameters)
     if not parameters.config_file.exists():
@@ -299,26 +376,12 @@ def main() -> None:
             " (see the record documentation)."
         )
         return
-    state = _WizardState(Path(parameters.config_file))
-    httpd = ThreadingHTTPServer((parameters.host, parameters.port), make_handler(state))
-    state.server = httpd
-    if parameters.host == "localhost":
-        display_host = "127.0.0.1"
-    else:
-        display_host = parameters.host
-    url = f"http://{display_host}:{httpd.server_port}/{state.token}/"
-    # The logger has no handler configured on the device: the URL is
-    # the wizard's lifeline, print it unconditionally (flushed: a
-    # piped/redirected stdout is block-buffered otherwise).
-    print(f"Pairing wizard: {url}", flush=True)
-    if not parameters.no_browser:
-        webbrowser.open(url)
-    try:
-        httpd.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        httpd.server_close()
+    run_wizard(
+        Path(parameters.config_file),
+        host=parameters.host,
+        port=parameters.port,
+        open_browser=not parameters.no_browser,
+    )
 
 
 if __name__ == "__main__":

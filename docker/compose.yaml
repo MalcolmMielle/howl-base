@@ -1,0 +1,27 @@
+# The recorder as an always-on service — the Windows/macOS counterpart
+# of the snap daemon on Linux. See docs/docker.md for the per-OS
+# PulseAudio setup (docker cannot hand a microphone to a container).
+#
+# First start: the container has no pairing yet, so the recorder runs
+# the pairing wizard on port 8753 and prints its URL in
+# `docker compose logs`. Open it from the laptop browser, paste the
+# code from the dashboard, and recording starts — the restart policy
+# brings it back after reboots and Docker Desktop restarts.
+services:
+  bark-monitor:
+    image: bark-monitor
+    restart: unless-stopped
+    command: bark-monitor-cloud-record --config-file /config/parameters.json
+    environment:
+      # expose the pairing wizard on the published port; the URL path
+      # is a one-time random token, so nothing else can drive the pair
+      BARK_MONITOR_PAIR_HOST: 0.0.0.0
+      BARK_MONITOR_PAIR_PORT: "8753"
+    ports:
+      # only reachable from the laptop itself; drop the 127.0.0.1 prefix
+      # to pair from another machine on the LAN
+      - "127.0.0.1:8753:8753"
+    volumes:
+      # everything lives here: parameters.json (created on first run if
+      # missing), the device uid, and the recordings in ./config/outputs
+      - ./config:/config

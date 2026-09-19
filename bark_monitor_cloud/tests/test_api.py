@@ -274,6 +274,44 @@ class TestDevices:
         assert "another account" in response.json()["detail"]
         assert "Living room" not in response.json()["detail"]
 
+    def test_unpair_from_the_dashboard(self, client: TestClient) -> None:
+        """Cloud-initiated re-pair: the owner resets the pairing and the
+        running recorder's token stops authenticating (its poller sees
+        the 401 and re-runs the pairing wizard); the freed row is an
+        honest empty slot the same machine can claim again."""
+        pair = _pair(client)
+        response = client.post(
+            f"/devices/{pair['device']['id']}/unpair",
+            headers=pair["headers"],
+        )
+        assert response.status_code == 200
+        out = response.json()
+        assert out["pairing_code"] is not None
+        # The old recorder token is dead: its next poll gets a 401.
+        poll = client.get(
+            "/devices/commands",
+            headers={"Authorization": f"Bearer {pair['device_token']}"},
+        )
+        assert poll.status_code == 401
+        # The uid was freed: the same machine claims the slot again.
+        again = client.post(
+            "/devices/pair",
+            json={
+                "pairing_code": out["pairing_code"],
+                "device_uid": "uid-123",
+            },
+        )
+        assert again.status_code == 200
+        assert again.json()["device_name"] == pair["device"]["name"]
+
+    def test_unpair_requires_ownership(self, client: TestClient) -> None:
+        pair = _pair(client, "owner@example.com")
+        other = _auth_headers(client, "other@example.com")
+        response = client.post(
+            f"/devices/{pair['device']['id']}/unpair", headers=other
+        )
+        assert response.status_code == 404
+
     def test_delete_requires_ownership(self, client: TestClient) -> None:
         pair = _pair(client, "owner@example.com")
         other = _auth_headers(client, "other@example.com")

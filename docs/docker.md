@@ -81,6 +81,31 @@ works with PipeWire too:
 
 ## Run the recorder
 
+### The always-on way (recommended)
+
+The shipped `docker/compose.yaml` runs the cloud recorder as a
+service — the Windows/macOS counterpart of the snap daemon on Linux:
+
+```bash
+docker compose -f docker/compose.yaml up -d
+```
+
+On first start the container has no pairing yet, so the recorder
+starts the [pairing wizard](cloud.md#pairing-a-device) on port 8753
+and prints its URL in the logs:
+
+```bash
+docker compose -f docker/compose.yaml logs
+```
+
+Open that URL in the laptop browser, paste the pairing code from the
+dashboard, and recording starts — `restart: unless-stopped` brings it
+back after reboots and Docker Desktop restarts. Nothing to write by
+hand: the config file is created on first run and everything (config,
+device id, recordings) lives in the mounted `./config` folder.
+
+### The one-shot way
+
 Prepare a folder with your `config.json` (see
 [the configuration file](record.md#set-up-the-configuration-file)) and an
 empty folder for the recordings, then:
@@ -101,24 +126,12 @@ naming it after the image:
 | ------- | ------------ |
 | *(default)* | `bark-monitor` — telegram bot + recorder |
 | `bark-monitor-lite --config-file /config/config.json` | the TFLite recorder, for weaker machines |
-| `bark-monitor-cloud-record --config-file /config/config.json` | record to the [hosted cloud](cloud.md), controlled through the cloud bot |
+| `bark-monitor-cloud-record --config-file /config/parameters.json` | record to the [hosted cloud](cloud.md), controlled through the cloud bot (creates the config on first run) |
 | `bark-monitor-cloud-pair ...` | pair the device with a cloud (interactive, needs `-it`) |
 
-For an always-on recorder, a compose file is handier:
-
-```yaml
-services:
-  bark-monitor:
-    image: bark-monitor
-    restart: unless-stopped
-    volumes:
-      - ./config:/config
-      - ./outputs:/outputs
-```
-
-```bash
-docker compose up -d
-```
+For the always-on cloud recorder, use the shipped
+[`docker/compose.yaml`](https://codeberg.org/MalcolmMielle/bark_monitor/src/branch/main/docker/compose.yaml)
+— see [the always-on way](#run-the-recorder) above.
 
 ## Test the microphone
 

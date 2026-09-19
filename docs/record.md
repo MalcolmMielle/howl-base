@@ -74,6 +74,13 @@ The config file should look like this:
 > and `cloud_parameters` can all be present at the same time: the sync
 > options combine (see [where your data lives](storage.md)).
 
+> Cloud users do not need this file at all: `bark-monitor-cloud-record`
+> creates it with default folders on first start (under the snap in
+> `/var/snap/bark-monitor/current/`, with docker in the mounted
+> `/config` folder) and the [pairing wizard](cloud.md#pairing-a-device)
+> fills in the cloud credentials. This section is for picking folders
+> or bot credentials by hand.
+
 ## Register users
 
 If it is your first time launching the bark monitor, the first step is to register your user.

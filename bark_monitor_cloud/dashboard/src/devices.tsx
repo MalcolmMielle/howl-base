@@ -4,6 +4,7 @@ import {
   deleteDevice,
   newPairingCode,
   setAudioConsent,
+  unpairDevice,
   type DeviceOut,
 } from "./api";
 import { AddDeviceDialog } from "./add_device_dialog";
@@ -27,6 +28,7 @@ export function Devices({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+  const [confirmUnpair, setConfirmUnpair] = useState<number | null>(null);
   // Per-device expand/collapse; unset defaults to expanded.
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [showAdd, setShowAdd] = useState(false);
@@ -54,6 +56,20 @@ export function Devices({
       setError(
         err instanceof Error ? err.message : "Could not create pairing code"
       );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const unpair = async (id: number): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await unpairDevice(id);
+      setConfirmUnpair(null);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reset pairing");
     } finally {
       setBusy(false);
     }
@@ -188,16 +204,51 @@ export function Devices({
                       </div>
                     )}
 
-                    {device.pairing_code === null && (
-                      <button
-                        type="button"
-                        className="subtle"
-                        onClick={() => regenCode(device.id)}
-                        disabled={busy}
-                      >
-                        New pairing code…
-                      </button>
-                    )}
+                    {device.pairing_code === null &&
+                      (confirmUnpair === device.id ? (
+                        <div className="confirm">
+                          <p>
+                            Reset the pairing of{" "}
+                            <strong>{device.name}</strong>? Its recorder
+                            stops syncing and starts the pairing wizard
+                            again — pair it with the new code below, or
+                            move it to a different account or server.
+                          </p>
+                          <button
+                            type="button"
+                            className="danger"
+                            onClick={() => unpair(device.id)}
+                            disabled={busy}
+                          >
+                            Yes, reset pairing
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmUnpair(null)}
+                          >
+                            Keep it
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="device-actions">
+                          <button
+                            type="button"
+                            className="subtle"
+                            onClick={() => regenCode(device.id)}
+                            disabled={busy}
+                          >
+                            New pairing code…
+                          </button>
+                          <button
+                            type="button"
+                            className="danger subtle"
+                            onClick={() => setConfirmUnpair(device.id)}
+                            disabled={busy}
+                          >
+                            Reset pairing…
+                          </button>
+                        </div>
+                      ))}
 
                     <div className="consent">
                       <label className="switch">
