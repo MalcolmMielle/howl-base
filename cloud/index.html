@@ -304,6 +304,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What to buy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../install/" class="md-nav__link">
         
   
@@ -1171,15 +1199,15 @@ charts, and the paired devices. See the dashboard README in
 <p>The server is a small FastAPI app (package <code>bark-monitor-cloud</code>). To
 try it locally:</p>
 <pre><code class="language-bash">uv sync --package bark-monitor-cloud
-python -m bark_monitor_cloud            # serves 127.0.0.1:8000
-python -m bark_monitor_cloud 0.0.0.0 8080  # custom host/port
+python -m bark_monitor_cloud.scripts.serve            # serves 127.0.0.1:8000
+python -m bark_monitor_cloud.scripts.serve 0.0.0.0 8080  # custom host/port
 </code></pre>
 <p>The <code>PORT</code> environment variable is honoured as the default port (handy
 for PaaS deploys). <code>uvicorn bark_monitor_cloud.main:app</code> works too.</p>
 <h3 id="changing-ports">Changing ports</h3>
 <p>The backend port, three ways (all equivalent):</p>
-<pre><code class="language-bash">python -m bark_monitor_cloud 127.0.0.1 8001   # positional [host] [port]
-PORT=8001 python -m bark_monitor_cloud         # env var
+<pre><code class="language-bash">python -m bark_monitor_cloud.scripts.serve 127.0.0.1 8001   # positional [host] [port]
+PORT=8001 python -m bark_monitor_cloud.scripts.serve         # env var
 uvicorn bark_monitor_cloud.main:app --port 8001  # uvicorn's own flag
 </code></pre>
 <p>While hacking on the dashboard (<code>npm run dev</code>), the frontend and the
@@ -1290,6 +1318,41 @@ port — often a leftover server. Find it with <code>ss -tlnp | grep :8000</code
 <td>Custom R2 endpoint domain</td>
 <td>unset: <code>&lt;account&gt;.r2.cloudflarestorage.com</code></td>
 </tr>
+<tr>
+<td><code>BARK_CLOUD_R2_PRESIGN_TTL_SECONDS</code></td>
+<td>Lifetime of presigned R2 upload/download URLs</td>
+<td><code>900</code> (15 min)</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_MATRIX_HOMESERVER</code></td>
+<td>Homeserver of the <a href="../matrix_bot/">Matrix bot</a>; unset disables the bot</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_MATRIX_USER_ID</code></td>
+<td>The bot's Matrix user id</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_MATRIX_PASSWORD</code></td>
+<td>The bot's Matrix password</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_MATRIX_NOTIFY_MIN_INTERVAL_SECONDS</code></td>
+<td>Min seconds between bark notifications per user</td>
+<td><code>300</code></td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_MATRIX_NOTIFY_INTERVAL_SECONDS</code></td>
+<td>How often the bot checks for new barks (notification latency floor)</td>
+<td><code>10.0</code></td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_COMMAND_TTL_SECONDS</code></td>
+<td>Recorder commands older than this are dropped</td>
+<td><code>600</code></td>
+</tr>
 </tbody>
 </table>
 <p><code>BARK_CLOUD_SMTP_URL</code> picks its TLS mode from the port and an optional
@@ -1317,17 +1380,17 @@ their own key — so production must set it):</p>
 <pre><code class="language-bash">export BARK_CLOUD_SECRET_KEY=$(openssl rand -hex 32)
 </code></pre>
 <h3 id="demo-data">Demo data</h3>
-<p><code>bark_monitor_cloud/scripts/seed_demo_data.py</code> fills an account with three weeks of
+<p><code>bark_monitor_cloud/bark_monitor_cloud/scripts/seed_demo_data.py</code>
+fills an account with three weeks of
 realistic, hash-chain-verified events through the real API (magic link,
 device pairing, verified ingest) — the same bytes a Raspberry Pi would
 push:</p>
-<pre><code class="language-bash">uv run --package bark-monitor-cloud python bark_monitor_cloud/scripts/seed_demo_data.py \
+<pre><code class="language-bash">uv run --package bark-monitor-cloud \
+    python bark_monitor_cloud/bark_monitor_cloud/scripts/seed_demo_data.py \
     --email test@bark.com --db bark_monitor_cloud.db
 </code></pre>
 <p>Then sign in from the dashboard with that email. Re-running wipes and
-re-seeds the account's devices. There is also a full-API smoke journey
-in <code>bark_monitor_cloud/scripts/e2e_dashboard.py</code> (shell served, sign-in, device,
-push, dashboard reads).</p>
+re-seeds the account's devices.</p>
 <h2 id="plans-and-billing-2c">Plans and billing (2c)</h2>
 <p>There are two tiers, and every limit is enforced server-side:</p>
 <table>

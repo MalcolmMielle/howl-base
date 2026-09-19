@@ -304,6 +304,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What to buy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../install/" class="md-nav__link">
         
   
@@ -425,6 +453,24 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrix bot
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -441,6 +487,36 @@
   
 
       </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#cloud-hosted-bot-recommended-for-hosted-users" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cloud-hosted bot (recommended for hosted users)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -721,6 +797,25 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#cloud-hosted-bot-recommended-for-hosted-users" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cloud-hosted bot (recommended for hosted users)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -753,6 +848,50 @@ Sadly, it doesn't seem to work with the access token.</p>
 </code></pre>
 <p>The matrix bot and the bark monitor can be started with <code>python bark_monitor/cli/matrix/yamnet_record.py --config-file path_to_config_file.json</code> or by typing the command with the arguments.</p>
 <p>Then by starting a conversation with the <code>user_id</code> (don't forget to accept the request on <code>user_id</code>'s side), you can get use the matrix bot.</p>
+<h2 id="cloud-hosted-bot-recommended-for-hosted-users">Cloud-hosted bot (recommended for hosted users)</h2>
+<p>The bot above runs on your Pi and needs its own Matrix account. With
+the <a href="../cloud/">hosted cloud</a>, one operator-owned bot serves every
+user instead: you DM the bot with your existing Matrix account, and
+notifications and control flow through the cloud you are already
+paired with. No bot account, credentials, or bot process on the
+device.</p>
+<p>On the device, record with:</p>
+<pre><code>bark-monitor-cloud-record --config-file path_to_config_file.json
+</code></pre>
+<p>(which needs a paired cloud, same as <code>bark-monitor-cloud-pair</code>).</p>
+<p>To link your account to the bot, open a DM with the bot and send:</p>
+<pre><code>!register &lt;pairing code&gt;
+</code></pre>
+<p>The pairing code comes from the dashboard: open the
+<strong>Notifications</strong> tab and click <strong>Generate a pairing code</strong> (or
+<strong>Devices → New pairing code</strong>). The code is not consumed by the
+registration — the device can still pair with it (if it has not
+already).</p>
+<p>The DM then accepts:</p>
+<ul>
+<li><code>!stop</code>, <code>!start</code>, <code>!pause</code>, <code>!unpause</code> — control the recorder
+  (optionally with a device name when you have several). Commands
+  apply within a round-trip; if the device is offline they are
+  queued and expire after
+  <code>BARK_CLOUD_COMMAND_TTL_SECONDS</code> (default 600s).</li>
+<li><code>!status</code> — device online/offline, last event, barking per day
+  (computed from the verified cloud mirror).</li>
+<li>Bark notifications — one coalesced summary at most every
+  <code>BARK_CLOUD_MATRIX_NOTIFY_MIN_INTERVAL_SECONDS</code> (default 300s), so
+  a barking dog does not spam your room.</li>
+</ul>
+<p>Running the bot (server operator, once):</p>
+<pre><code>BARK_CLOUD_MATRIX_HOMESERVER=https://your-homeserver.tld \
+BARK_CLOUD_MATRIX_USER_ID=@bark:your-homeserver.tld \
+BARK_CLOUD_MATRIX_PASSWORD=... \
+python -m bark_monitor_cloud.scripts.matrix_bot
+</code></pre>
+<p>Install the extra first: <code>pip install bark-monitor-cloud[matrix]</code> (or
+add <code>niobot</code> to the environment). Any Matrix homeserver works;
+a self-hosted <a href="https://github.com/matrix-construct/tuwunel">Tuwunel</a>
+instance is the lowest-latency option when it runs next to the cloud.
+The bot is a separate process sharing the cloud's database — run it
+on the same host as the API server.</p>
 
 
 
