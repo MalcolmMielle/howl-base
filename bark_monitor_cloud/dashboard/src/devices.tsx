@@ -7,6 +7,7 @@ import {
   type DeviceOut,
 } from "./api";
 import { AddDeviceDialog } from "./add_device_dialog";
+import { DevicePaths } from "./device_paths";
 import { pairCommand } from "./onboarding";
 
 interface DevicesProps {
@@ -99,8 +100,13 @@ export function Devices({
         <div className="card">
           <h3>No devices yet</h3>
           <p>
-            Create one, then pair it from the device with{" "}
-            <code>bark-monitor-cloud-pair</code>.
+            A device is one bark monitor — the laptop you already own, or
+            a Raspberry Pi kit:
+          </p>
+          <DevicePaths />
+          <p>
+            Use <strong>+ Add device</strong> above, then pair it from
+            the device with <code>bark-monitor-cloud-pair</code>.
           </p>
         </div>
       ) : (
@@ -167,7 +173,10 @@ export function Devices({
                   <div className="device-body">
                     {device.pairing_code !== null && (
                       <div className="pairing">
-                        <p>Pair this device by running, on the device:</p>
+                        <p>
+                          Pair this device by running, on your laptop or
+                          Pi:
+                        </p>
                         <pre>
                           <code>
                             {pairCommand(device.pairing_code)}

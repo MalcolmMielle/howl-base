@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import type { DeviceOut } from "./api";
 import { AddDeviceDialog } from "./add_device_dialog";
+import { DevicePaths } from "./device_paths";
 
 interface OnboardingProps {
   devices: DeviceOut[];
@@ -163,9 +164,10 @@ export function Onboarding({
             {devices.length === 0 ? (
               <>
                 <p>
-                  One device = one bark monitor (a Raspberry Pi at home).
-                  Give it a name so you can tell your monitors apart.
+                  One device = one bark monitor. Pick your path — the
+                  laptop you already own, or a tiny Raspberry Pi kit.
                 </p>
+                <DevicePaths />
                 <button
                   type="button"
                   className="primary"
@@ -202,7 +204,10 @@ export function Onboarding({
               <p className="fine">Create a device first (step 1).</p>
             ) : (
               <>
-                <p>Run this on the device to link it to this dashboard:</p>
+                <p>
+                  Run this on your laptop or Pi to link it to this
+                  dashboard:
+                </p>
                 <pre className="pair-command">
                   <code>{pairCommand(pendingCode)}</code>
                 </pre>

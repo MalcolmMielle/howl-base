@@ -52,13 +52,16 @@ export function AddDeviceDialog({
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="new-device-title">Add device</h2>
+        <p>
+          A device is one bark monitor — your laptop or a Raspberry Pi.
+        </p>
         <form onSubmit={submit}>
           <label htmlFor="device-name">Name</label>
           <input
             id="device-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Living room Pi"
+            placeholder="Kitchen laptop, Living room Pi…"
             required
             maxLength={64}
             autoFocus
