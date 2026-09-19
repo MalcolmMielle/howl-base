@@ -36,6 +36,26 @@ class Settings(BaseSettings):
     r2_secret_access_key: str = ""
     r2_bucket: str = ""
     r2_public_base: str = ""
+    # Lifetime of presigned R2 upload/download URLs (seconds).
+    r2_presign_ttl_seconds: int = 15 * 60
+    # Matrix bot (run `python -m bark_monitor_cloud.scripts.matrix_bot`):
+    # one bot account serves every hosted user. Empty homeserver
+    # disables the bot. Users register by DMing it
+    # `!register <pairing code>`.
+    matrix_homeserver: str = ""
+    matrix_user_id: str = ""
+    matrix_password: str = ""
+    # Minimum seconds between bark notifications per user (coalescing:
+    # a barking dog emits many events; the bot summarizes instead of
+    # spamming one message per event).
+    matrix_notify_min_interval_seconds: int = 300
+    # How often the bot checks for new bark events to summarize —
+    # the latency floor on a notification (seconds).
+    matrix_notify_interval_seconds: float = 10.0
+    # Recorder commands older than this are dropped unfetched when the
+    # device asks (a stop queued while the Pi was offline must not
+    # silently fire hours later).
+    command_ttl_seconds: int = 600
     model_config = {"env_prefix": "BARK_CLOUD_"}
 
 

@@ -155,16 +155,24 @@ class TestLegacyUpgrade:
         path = tmp_path / "v1.db"
         connection = sqlite3.connect(path)
         apply_schema(connection)  # fresh -> current
-        # Wind it back to a v1 stamp with the v2 tables dropped, as a
-        # v1-era database would look.
+        # Wind it back to a v1 stamp with the v2+ objects dropped, as a
+        # v1-era database would look (one reverse step per migration
+        # step after v1).
         connection.executescript(
             """
             DROP TABLE chain_anchors;
             DROP TABLE subscriptions;
             DROP TABLE payments;
             DROP TABLE audio_objects;
+            DROP TABLE pdf_meters;
+            DROP TABLE commands;
             ALTER TABLE users DROP COLUMN mollie_customer_id;
             ALTER TABLE devices DROP COLUMN location;
+            ALTER TABLE users DROP COLUMN matrix_id;
+            ALTER TABLE users DROP COLUMN matrix_room_id;
+            ALTER TABLE users DROP COLUMN matrix_notify_at;
+            ALTER TABLE users DROP COLUMN matrix_cursor;
+            ALTER TABLE devices DROP COLUMN last_seen;
             UPDATE schema_info SET value = '1' WHERE key = 'version';
             """
         )
@@ -184,6 +192,13 @@ class TestLegacyUpgrade:
         assert {"chain_anchors", "subscriptions", "payments", "audio_objects"} <= (
             tables
         )
+        # ... and so is the v6 Matrix layer.
+        assert "commands" in tables
+        user_columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(users)").fetchall()
+        }
+        assert "matrix_id" in user_columns
 
 
 class TestDowngradeRefused:

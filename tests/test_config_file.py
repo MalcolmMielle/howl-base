@@ -1,7 +1,11 @@
 import unittest
 from pathlib import Path
 
-from bark_monitor.cli.get_param import NextCloudParameters, Parameters
+from bark_monitor.cli.get_param import (
+    CloudParameters,
+    NextCloudParameters,
+    Parameters,
+)
 
 
 class TestConfig(unittest.TestCase):
@@ -32,3 +36,26 @@ class TestConfig(unittest.TestCase):
         )
 
         parameters.save(Path("tests/data/config_nc.json"))
+
+    def test_cloud_command_parameters_round_trip(self) -> None:
+        parameters = Parameters(
+            output_folder=Path("test/data"),
+            config_folder=Path(""),
+            cloud_parameters=CloudParameters(
+                server_url="https://cloud.example.com",
+                device_token="token",
+                command_wait_seconds=10,
+                command_retry_delay_seconds=2.5,
+            ),
+        )
+        parameters.save(Path("tests/data/config_cloud.json"))
+
+        loaded = Parameters.read(Path("tests/data/config_cloud.json"))
+
+        assert loaded.cloud_parameters is not None
+        self.assertEqual(loaded.cloud_parameters.server_url, "https://cloud.example.com")
+        self.assertEqual(loaded.cloud_parameters.device_token, "token")
+        self.assertEqual(loaded.cloud_parameters.command_wait_seconds, 10)
+        self.assertEqual(
+            loaded.cloud_parameters.command_retry_delay_seconds, 2.5
+        )

@@ -13,14 +13,15 @@ limit is hit). Audio consent withdrawal deletes all stored audio for
 the device (GDPR Art. 7 promise from 2b).
 """
 
+import time
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel
 
-from bark_monitor_cloud import security, tiers
+from bark_monitor_cloud import matrix_store, security, tiers
 from bark_monitor_cloud.db import iso, utcnow
-from bark_monitor_cloud.deps import get_current_user, get_db
+from bark_monitor_cloud.deps import get_current_device, get_current_user, get_db
 
 router = APIRouter(prefix="/devices", tags=["devices"])
 
@@ -66,7 +67,7 @@ def _device_out(connection: Any, device_id: int) -> DeviceOut:
         pairing_code=device["pairing_code"],
         acked_event_id=device["acked_event_id"],
         audio_consent=bool(consent["audio_consent"]) if consent else False,
-        location=device["location"] or ""
+        location=device["location"] or "",
     )
 
 
@@ -139,6 +140,74 @@ def pair_device(body: PairRequest, connection=Depends(get_db)) -> PairResponse:
     )
     connection.commit()
     return PairResponse(device_token=token, device_name=row["name"])
+
+
+class CommandsOut(BaseModel):
+    commands: list[str]
+
+
+@router.get("/commands", response_model=CommandsOut)
+def device_commands(
+    # 30s is the protocol cap the device side also documents: the
+    # maximum a long-poll may be held open (threadpool occupation).
+    wait: int = Query(default=0, ge=0, le=30),
+    device: dict[str, Any] = Depends(get_current_device),
+    connection=Depends(get_db),
+) -> CommandsOut:
+    """Long-poll for recorder commands (device-token authenticated).
+
+    With ``wait > 0`` the request is held open until a command arrives
+    or the wait elapses, so a `!stop` in the DM applies within a
+    round-trip instead of a poll interval. The bot writes commands in
+    its own process, so the wait loop re-checks the table — SQLite
+    reads are cheap and the 0.25s step bounds delivery latency.
+
+    Fetch-and-ack: every unfetched row is marked fetched here, stale
+    ones (past the TTL) are dropped (see ``matrix_store.fetch_commands``).
+    Every poll also updates ``devices.last_seen`` — the bot's ``!status``
+    reports liveness from it.
+    """
+    from bark_monitor_cloud.config import get_settings
+
+    ttl = get_settings().command_ttl_seconds
+    deadline = time.monotonic() + wait
+    while True:
+        now = utcnow()
+        connection.execute(
+            "UPDATE devices SET last_seen = ? WHERE id = ?", (iso(now), device["id"])
+        )
+        commands = matrix_store.fetch_commands(connection, device["id"], ttl, now)
+        connection.commit()
+        if commands or time.monotonic() >= deadline:
+            return CommandsOut(commands=commands)
+        time.sleep(0.25)
+
+
+@router.post("/{device_id}/pairing-code", response_model=DeviceOut)
+def new_pairing_code(
+    device_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+    connection=Depends(get_db),
+) -> DeviceOut:
+    """Regenerate the pairing code of an existing device.
+
+    Two uses: re-pairing a device that lost its token (the code was
+    nulled when it paired), and linking the Matrix bot — `!register`
+    identifies the account through an unconsumed pairing code, so an
+    already-paired user regenerates one to register with.
+    """
+    row = connection.execute(
+        "SELECT id FROM devices WHERE id = ? AND user_id = ?",
+        (device_id, user["id"]),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="no such device")
+    connection.execute(
+        "UPDATE devices SET pairing_code = ? WHERE id = ?",
+        (security.new_pairing_code(), device_id),
+    )
+    connection.commit()
+    return _device_out(connection, device_id)
 
 
 @router.delete("/{device_id}", status_code=204)

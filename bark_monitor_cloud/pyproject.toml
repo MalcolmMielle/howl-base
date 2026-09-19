@@ -21,6 +21,12 @@ dependencies = [
   "fpdf2>=2.8.1",
 ]
 
+[project.optional-dependencies]
+matrix = [
+    "nio-bot[cli,e2ee]>=1.2.1",
+]
+
+
 [tool.uv.sources]
 bark-events = { workspace = true }
 

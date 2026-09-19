@@ -1,13 +1,11 @@
-import zipfile
-from importlib.resources import files
 from pathlib import Path
 from typing import Callable
 
 import numpy as np
-from ai_edge_litert.interpreter import Interpreter
 
 from bark_monitor.base_sync import BaseSync
 from bark_monitor.recorders.wave_recorder import WaveRecorder
+from bark_monitor.recorders.yamnet_model import INT16_MAX, WINDOW_SAMPLES, YamnetModel
 
 
 class YamnetLiteRecorder(WaveRecorder):
@@ -21,19 +19,7 @@ class YamnetLiteRecorder(WaveRecorder):
         framerate: int = 16000,
         send_text_callback: Callable[[str], None] | None = None,
     ) -> None:
-        model_path = Path(
-            str(files("bark_monitor").joinpath("models/model.tflite"))
-        )
-        self._interpreter = Interpreter(str(model_path))
-        labels_file = zipfile.ZipFile(model_path).open("yamnet_label_list.txt")
-        self._labels = [
-            label.decode("utf-8").strip() for label in labels_file.readlines()
-        ]
-
-        input_details = self._interpreter.get_input_details()
-        self._waveform_input_index = input_details[0]["index"]
-        output_details = self._interpreter.get_output_details()
-        self._scores_output_index = output_details[0]["index"]
+        self._model = YamnetModel()
 
         super().__init__(
             sync=sync,
@@ -41,22 +27,15 @@ class YamnetLiteRecorder(WaveRecorder):
             sampling_time_bark_seconds=None,
             http_url=http_url,
             framerate=framerate,
-            chunk=15600,
+            chunk=WINDOW_SAMPLES,
             send_text_callback=send_text_callback,
         )
 
     def _detect_waveform(self, waveform: np.ndarray) -> str:
-        data = waveform / np.float32(32767)
+        data = waveform / np.float32(INT16_MAX)
 
-        if data.shape[0] != self._chunk:
+        if data.shape[0] != WINDOW_SAMPLES:
             raise RuntimeError("Wrong sample size for tf lite Yamnet model")
 
-        self._interpreter.resize_tensor_input(
-            self._waveform_input_index, [data.size], strict=True
-        )
-        self._interpreter.allocate_tensors()
-        self._interpreter.set_tensor(self._waveform_input_index, np.float32(data))
-        self._interpreter.invoke()
-        scores = self._interpreter.get_tensor(self._scores_output_index)
-
-        return self._labels[scores.argmax()]
+        scores = self._model.score_window(np.float32(data))
+        return self._model.labels[scores.argmax()]

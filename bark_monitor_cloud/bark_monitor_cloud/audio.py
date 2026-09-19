@@ -7,9 +7,10 @@ directly to storage. Two backends behind one interface:
   URL is an authenticated API route that streams the file. Dev,
   tests, and small self-hosted deployments.
 - `R2AudioStorage` — Cloudflare R2. The device gets a **presigned
-  SigV4 PUT URL** (15 min) and uploads straight to the bucket; the
-  cloud never proxies the bytes. Downloads stream through a
-  presigned GET (also 15 min) via an authenticated redirect.
+  SigV4 PUT URL** (``BARK_CLOUD_R2_PRESIGN_TTL_SECONDS``) and uploads
+  straight to the bucket; the cloud never proxies the bytes. Downloads
+  stream through a presigned GET (same TTL) via an authenticated
+  redirect.
 
 Both keep the metadata rows (``audio_objects``) identical, so nothing
 else in the app knows which backend is active.
@@ -32,9 +33,6 @@ from typing import Protocol
 from urllib.error import HTTPError
 
 from bark_monitor_cloud.config import get_settings
-
-PRESIGN_TTL_SECONDS = 15 * 60
-"""Presigned upload/download URL lifetime."""
 
 
 class AudioError(Exception):
@@ -275,7 +273,7 @@ class R2AudioStorage:
             self._secret,
             self._bucket,
             key,
-            PRESIGN_TTL_SECONDS,
+            get_settings().r2_presign_ttl_seconds,
         )
 
     def presign_upload(

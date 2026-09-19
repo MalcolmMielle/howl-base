@@ -42,7 +42,10 @@ class CloudParameters:
     server_url: str
     device_token: str | None = None
     """Token from pairing; None until `bark-monitor-cloud-pair` ran."""
-
+    command_wait_seconds: int = 25
+    """Seconds to hold the cloud command long-poll open (max 30)."""
+    command_retry_delay_seconds: float = 5.0
+    """Seconds to wait before re-polling after a failed request."""
 
 
 @dataclass(kw_only=True)

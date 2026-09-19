@@ -23,3 +23,61 @@ The matrix bot and the bark monitor can be started with `python bark_monitor/cli
 
 Then by starting a conversation with the `user_id` (don't forget to accept the request on `user_id`'s side), you can get use the matrix bot.
 
+## Cloud-hosted bot (recommended for hosted users)
+
+The bot above runs on your Pi and needs its own Matrix account. With
+the [hosted cloud](cloud.md), one operator-owned bot serves every
+user instead: you DM the bot with your existing Matrix account, and
+notifications and control flow through the cloud you are already
+paired with. No bot account, credentials, or bot process on the
+device.
+
+On the device, record with:
+
+```
+bark-monitor-cloud-record --config-file path_to_config_file.json
+```
+
+(which needs a paired cloud, same as `bark-monitor-cloud-pair`).
+
+To link your account to the bot, open a DM with the bot and send:
+
+```
+!register <pairing code>
+```
+
+The pairing code comes from the dashboard: open the
+**Notifications** tab and click **Generate a pairing code** (or
+**Devices → New pairing code**). The code is not consumed by the
+registration — the device can still pair with it (if it has not
+already).
+
+The DM then accepts:
+
+- `!stop`, `!start`, `!pause`, `!unpause` — control the recorder
+  (optionally with a device name when you have several). Commands
+  apply within a round-trip; if the device is offline they are
+  queued and expire after
+  `BARK_CLOUD_COMMAND_TTL_SECONDS` (default 600s).
+- `!status` — device online/offline, last event, barking per day
+  (computed from the verified cloud mirror).
+- Bark notifications — one coalesced summary at most every
+  `BARK_CLOUD_MATRIX_NOTIFY_MIN_INTERVAL_SECONDS` (default 300s), so
+  a barking dog does not spam your room.
+
+Running the bot (server operator, once):
+
+```
+BARK_CLOUD_MATRIX_HOMESERVER=https://your-homeserver.tld \
+BARK_CLOUD_MATRIX_USER_ID=@bark:your-homeserver.tld \
+BARK_CLOUD_MATRIX_PASSWORD=... \
+python -m bark_monitor_cloud.scripts.matrix_bot
+```
+
+Install the extra first: `pip install bark-monitor-cloud[matrix]` (or
+add `niobot` to the environment). Any Matrix homeserver works;
+a self-hosted [Tuwunel](https://github.com/matrix-construct/tuwunel)
+instance is the lowest-latency option when it runs next to the cloud.
+The bot is a separate process sharing the cloud's database — run it
+on the same host as the API server.
+

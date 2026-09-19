@@ -125,6 +125,13 @@ port — often a leftover server. Find it with `ss -tlnp | grep :8000`
 | `BARK_CLOUD_R2_SECRET_ACCESS_KEY` | R2 token secret | unset |
 | `BARK_CLOUD_R2_BUCKET` | R2 bucket name | unset |
 | `BARK_CLOUD_R2_PUBLIC_BASE` | Custom R2 endpoint domain | unset: `<account>.r2.cloudflarestorage.com` |
+| `BARK_CLOUD_R2_PRESIGN_TTL_SECONDS` | Lifetime of presigned R2 upload/download URLs | `900` (15 min) |
+| `BARK_CLOUD_MATRIX_HOMESERVER` | Homeserver of the [Matrix bot](matrix_bot.md); unset disables the bot | unset |
+| `BARK_CLOUD_MATRIX_USER_ID` | The bot's Matrix user id | unset |
+| `BARK_CLOUD_MATRIX_PASSWORD` | The bot's Matrix password | unset |
+| `BARK_CLOUD_MATRIX_NOTIFY_MIN_INTERVAL_SECONDS` | Min seconds between bark notifications per user | `300` |
+| `BARK_CLOUD_MATRIX_NOTIFY_INTERVAL_SECONDS` | How often the bot checks for new barks (notification latency floor) | `10.0` |
+| `BARK_CLOUD_COMMAND_TTL_SECONDS` | Recorder commands older than this are dropped | `600` |
 
 `BARK_CLOUD_SMTP_URL` picks its TLS mode from the port and an optional
 `?tls=` query: `starttls` on 587 (default), `ssl` on 465, `?tls=none`

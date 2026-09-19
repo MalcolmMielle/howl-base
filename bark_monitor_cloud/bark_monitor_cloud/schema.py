@@ -23,13 +23,19 @@ Version log:
   so a half-finished upgrade can be resumed, and repeated Upgrade
   clicks reuse the same pending payment instead of minting a fresh one
   (Mollie checkout links live ~1h; the row keeps the user's place).
+- v6: Matrix integration — ``users.matrix_id``/``matrix_room_id`` link a
+  user to the cloud bot's DM (registration via an unconsumed pairing
+  code), ``users.matrix_cursor``/``matrix_notify_at`` drive coalesced
+  bark notifications, ``devices.last_seen`` reports liveness for
+  ``!status``, and ``commands`` queues recorder control commands the
+  device long-polls for.
 """
 
 import sqlite3
 
 from bark_events import EVENTS_TABLE_TENANT
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 # v1: the original 2a/2b schema, kept verbatim so migration of a v1
 # database is "apply nothing, stamp version 1" and fresh databases
@@ -131,6 +137,22 @@ SCHEMA_V5 = """
 ALTER TABLE payments ADD COLUMN checkout_url TEXT;
 """
 
+SCHEMA_V6 = """
+ALTER TABLE users ADD COLUMN matrix_id TEXT;
+ALTER TABLE users ADD COLUMN matrix_room_id TEXT;
+ALTER TABLE users ADD COLUMN matrix_notify_at TEXT;
+ALTER TABLE users ADD COLUMN matrix_cursor INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE devices ADD COLUMN last_seen TEXT;
+
+CREATE TABLE IF NOT EXISTS commands (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_id  INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    command    TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    fetched_at TEXT
+);
+"""
+
 
 MIGRATIONS: dict[int, str] = {
     # 1 -> 2: run the v2 DDL. Safe on a v1 database (all steps are
@@ -149,6 +171,10 @@ MIGRATIONS: dict[int, str] = {
     # upgrades can be resumed. ADD COLUMN on an existing v4 database;
     # fresh databases get it via the payments table in SCHEMA_V2.
     4: SCHEMA_V5,
+    # 5 -> 6: Matrix bot integration (see the v6 entry in the version
+    # log). ADD COLUMN / CREATE TABLE IF NOT EXISTS — safe on an
+    # existing v5 database.
+    5: SCHEMA_V6,
 }
 
 

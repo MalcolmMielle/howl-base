@@ -28,6 +28,7 @@ from bark_monitor_cloud.dashboard_static import mount_dashboard
 from bark_monitor_cloud.db import init_db
 from bark_monitor_cloud.devices_router import router as devices_router
 from bark_monitor_cloud.ingest_router import router as ingest_router
+from bark_monitor_cloud.matrix_router import router as matrix_router
 from bark_monitor_cloud.payments import FakeProvider, MollieProvider, PaymentError
 from bark_monitor_cloud import retention
 
@@ -96,6 +97,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
     app.include_router(devices_router)
     app.include_router(ingest_router)
     app.include_router(dashboard_router)
+    app.include_router(matrix_router)
     app.include_router(billing_router)
     app.include_router(evidence_router)
 
