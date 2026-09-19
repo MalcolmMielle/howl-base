@@ -7,7 +7,8 @@ dashboard shows honest numbers: day totals, activity feed, and a
 verified chain.
 
 Usage:
-    uv run --package bark-monitor-cloud python cloud/scripts/seed_demo_data.py \
+    uv run --package bark-monitor-cloud \
+        python bark_monitor_cloud/bark_monitor_cloud/scripts/seed_demo_data.py \
         [--server http://127.0.0.1:8000] [--email test@bark.com]
         [--db bark_monitor_cloud.db]
 
@@ -21,15 +22,11 @@ import argparse
 import json
 import random
 import sqlite3
-import sys
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bark_events"))
-
-from bark_events import (  # noqa: E402
+from bark_events import (
     EVENT_KIND_ACTIVITY,
     EVENT_KIND_BARK,
     GENESIS_HASH,

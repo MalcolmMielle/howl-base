@@ -9,8 +9,9 @@ if __package__ in (None, ""):
     # Give the real answer instead.
     raise SystemExit(
         "This is a package; run the server with one of:\n"
-        "  python -m bark_monitor_cloud          (dev: 127.0.0.1:8000)\n"
-        "  python -m bark_monitor_cloud 0.0.0.0 8080\n"
+        "  python -m bark_monitor_cloud.scripts.serve"
+        "  (dev: 127.0.0.1:8000)\n"
+        "  python -m bark_monitor_cloud.scripts.serve 0.0.0.0 8080\n"
         "  uvicorn bark_monitor_cloud.main:app --port 8000\n"
         "Dashboard UI: see cloud/dashboard/README.md"
     )
@@ -115,7 +116,7 @@ app = create_app()
 
 
 if __name__ == "__main__" and __package__:
-    # `python -m bark_monitor_cloud.main`: same runner as the package.
-    from bark_monitor_cloud.__main__ import main
+    # `python -m bark_monitor_cloud.main`: same runner as the scripts.
+    from bark_monitor_cloud.scripts.serve import main
 
     main()

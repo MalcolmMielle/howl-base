@@ -69,8 +69,8 @@ try it locally:
 
 ```bash
 uv sync --package bark-monitor-cloud
-python -m bark_monitor_cloud            # serves 127.0.0.1:8000
-python -m bark_monitor_cloud 0.0.0.0 8080  # custom host/port
+python -m bark_monitor_cloud.scripts.serve            # serves 127.0.0.1:8000
+python -m bark_monitor_cloud.scripts.serve 0.0.0.0 8080  # custom host/port
 ```
 
 The `PORT` environment variable is honoured as the default port (handy
@@ -81,8 +81,8 @@ for PaaS deploys). `uvicorn bark_monitor_cloud.main:app` works too.
 The backend port, three ways (all equivalent):
 
 ```bash
-python -m bark_monitor_cloud 127.0.0.1 8001   # positional [host] [port]
-PORT=8001 python -m bark_monitor_cloud         # env var
+python -m bark_monitor_cloud.scripts.serve 127.0.0.1 8001   # positional [host] [port]
+PORT=8001 python -m bark_monitor_cloud.scripts.serve         # env var
 uvicorn bark_monitor_cloud.main:app --port 8001  # uvicorn's own flag
 ```
 
@@ -170,20 +170,20 @@ export BARK_CLOUD_SECRET_KEY=$(openssl rand -hex 32)
 
 ### Demo data
 
-`bark_monitor_cloud/scripts/seed_demo_data.py` fills an account with three weeks of
+`bark_monitor_cloud/bark_monitor_cloud/scripts/seed_demo_data.py`
+fills an account with three weeks of
 realistic, hash-chain-verified events through the real API (magic link,
 device pairing, verified ingest) — the same bytes a Raspberry Pi would
 push:
 
 ```bash
-uv run --package bark-monitor-cloud python bark_monitor_cloud/scripts/seed_demo_data.py \
+uv run --package bark-monitor-cloud \
+    python bark_monitor_cloud/bark_monitor_cloud/scripts/seed_demo_data.py \
     --email test@bark.com --db bark_monitor_cloud.db
 ```
 
 Then sign in from the dashboard with that email. Re-running wipes and
-re-seeds the account's devices. There is also a full-API smoke journey
-in `bark_monitor_cloud/scripts/e2e_dashboard.py` (shell served, sign-in, device,
-push, dashboard reads).
+re-seeds the account's devices.
 
 ## Plans and billing (2c)
 

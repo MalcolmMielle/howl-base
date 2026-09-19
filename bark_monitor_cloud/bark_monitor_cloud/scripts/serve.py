@@ -1,4 +1,4 @@
-"""Serve the cloud app: python -m bark_monitor_cloud [host] [port].
+"""Serve the cloud app: python -m bark_monitor_cloud.scripts.serve [host] [port].
 
 Defaults to 127.0.0.1:8000 (the address the dashboard dev proxy
 expects); PORT is honoured as the default port for PaaS platforms.
