@@ -2,12 +2,16 @@
 
 The hosted cloud dashboard: a small React + Vite + TypeScript PWA
 served by the FastAPI cloud app at the site root. No UI framework, no
-router library, no chart library — the whole bundle is ~65 kB gzipped,
-and nothing loads from third parties (GDPR-minimal).
+router library, no chart library — the whole bundle is ~76 kB gzipped
+(including the hand-drawn SVG art on the landing page), and nothing
+loads from third parties (GDPR-minimal).
 
 ## Views
 
-- **Landing** — what the product is, magic-link sign-in form.
+- **Landing** — the conversion page: pitch, what-you-need summary
+  (Pi 4/5 + USB mic, ~CHF 60, link to the docs hardware guide),
+  install options (snap, Home Assistant add-on, Docker), pricing,
+  magic-link sign-in form.
 - **Verify** — consumes a one-time sign-in token (from the emailed
   link) and stores the session JWT in `localStorage`.
 - **Today** — barking seconds today, events mirrored, chain integrity
@@ -29,7 +33,7 @@ Two processes: the API and the Vite dev server.
 
 ```bash
 # terminal 1 — the backend
-python -m bark_monitor_cloud          # from cloud/, serves 127.0.0.1:8000
+python -m bark_monitor_cloud.scripts.serve  # from cloud/, serves 127.0.0.1:8000
 
 # terminal 2 — the dashboard
 npm install
@@ -57,7 +61,8 @@ landing page tells you honestly which delivery mode happened. See
 [the cloud docs](../docs/cloud.md#running-your-own-server) for the
 SMTP and secret-key settings.
 
-**Demo data:** `cloud/scripts/seed_demo_data.py` fills an account with
+**Demo data:** `bark_monitor_cloud/bark_monitor_cloud/scripts/seed_demo_data.py`
+fills an account with
 three weeks of realistic events (see the cloud docs) so Today, History
 and Devices have something to show.
 

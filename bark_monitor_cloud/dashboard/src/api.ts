@@ -146,6 +146,24 @@ export const createDevice = (
 export const deleteDevice = (id: number): Promise<void> =>
   request<void>(`/devices/${id}`, { method: "DELETE" });
 
+export const newPairingCode = (id: number): Promise<DeviceOut> =>
+  request<DeviceOut>(`/devices/${id}/pairing-code`, { method: "POST" });
+
+export interface MatrixStatus {
+  configured: boolean;
+  bot_user_id: string;
+  bot_homeserver: string;
+  linked: boolean;
+  matrix_id: string | null;
+  last_notified_at: string | null;
+}
+
+export const matrixStatus = (): Promise<MatrixStatus> =>
+  request<MatrixStatus>("/api/matrix");
+
+export const unlinkMatrix = (): Promise<MatrixStatus> =>
+  request<MatrixStatus>("/api/matrix/unlink", { method: "POST" });
+
 export const setAudioConsent = (
   id: number,
   granted: boolean

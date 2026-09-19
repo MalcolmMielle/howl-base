@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import {
   deleteDevice,
+  newPairingCode,
   setAudioConsent,
   type DeviceOut,
 } from "./api";
@@ -37,6 +38,21 @@ export function Devices({
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update consent");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const regenCode = async (id: number): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      await newPairingCode(id);
+      onChanged();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not create pairing code"
+      );
     } finally {
       setBusy(false);
     }
@@ -157,10 +173,28 @@ export function Devices({
                             {pairCommand(device.pairing_code)}
                           </code>
                         </pre>
+                        <p>
+                          To link the cloud Matrix bot (notifications and
+                          control in your DM), send the bot:
+                        </p>
+                        <pre>
+                          <code>!register {device.pairing_code}</code>
+                        </pre>
                         <p className="fine">
                           The code works once and expires in 60 minutes.
                         </p>
                       </div>
+                    )}
+
+                    {device.pairing_code === null && (
+                      <button
+                        type="button"
+                        className="subtle"
+                        onClick={() => regenCode(device.id)}
+                        disabled={busy}
+                      >
+                        New pairing code…
+                      </button>
                     )}
 
                     <div className="consent">

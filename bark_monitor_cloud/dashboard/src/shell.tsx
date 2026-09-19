@@ -2,7 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { storedToken, storeToken, type Me } from "./api";
 
-export type View = "landing" | "verify" | "today" | "history" | "devices" | "billing";
+export type View =
+  | "landing"
+  | "verify"
+  | "today"
+  | "history"
+  | "devices"
+  | "notifications"
+  | "billing";
 interface ViewLink {
   view: View;
   label: string;
@@ -12,6 +19,7 @@ const NAV_LINKS: ViewLink[] = [
   { view: "today", label: "Today" },
   { view: "history", label: "History" },
   { view: "devices", label: "Devices" },
+  { view: "notifications", label: "Notifications" },
   { view: "billing", label: "Subscription" },
 ];
 
@@ -26,6 +34,7 @@ export function currentView(): View {
     case "today":
     case "history":
     case "devices":
+    case "notifications":
     case "billing":
       return hash;
     default:

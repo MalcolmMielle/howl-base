@@ -123,13 +123,57 @@ h2 {
 
 /* Landing ------------------------------------------------------------ */
 
-.hero h1 {
-  font-size: clamp(1.6rem, 4vw, 2.4rem);
-  margin-bottom: 0.5rem;
+/* Anchored sections land below the sticky topbar, not under it. */
+.landing [id] {
+  scroll-margin-top: 4.5rem;
 }
 
-.hero p {
-  max-width: 46rem;
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(16rem, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+  padding: 1rem 0 0.5rem;
+  background: radial-gradient(
+    55% 90% at 12% 0%,
+    rgba(230, 81, 0, 0.07),
+    transparent 70%
+  );
+}
+
+@media (max-width: 720px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+}
+
+.kicker {
+  color: var(--orange);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.78rem;
+  margin: 0 0 0.75rem;
+}
+
+.hero h1 {
+  font-size: clamp(2rem, 5vw, 2.8rem);
+  line-height: 1.15;
+  margin: 0 0 0.75rem;
+}
+
+.hero h1 em {
+  color: var(--orange);
+}
+
+.hero-pitch {
+  font-size: 1.05rem;
+  max-width: 34rem;
+}
+
+.hero .steps {
+  margin-top: 1.25rem;
 }
 
 .steps {
@@ -141,15 +185,222 @@ h2 {
 }
 
 .signin {
-  margin: 1.5rem 0;
-  max-width: 30rem;
+  margin: 0;
+  box-shadow: 0 8px 30px rgba(38, 34, 30, 0.08);
 }
+
+/* Section headings and their one-line sub-text. */
+.landing > h2 {
+  margin: 2.75rem 0 0.25rem;
+}
+
+.section-sub {
+  color: var(--muted);
+  max-width: 46rem;
+  margin: 0.25rem 0 1rem;
+}
+
+/* Hardware: two paths — use your laptop, or buy the Pi kit ------------- */
+
+.hw-paths {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+}
+
+.hw-path h3 {
+  margin: 0 0 0.25rem;
+}
+
+.path-sub {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0.25rem 0 0.9rem;
+}
+
+.hw-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+
+/* The zero-cost path: one airy, centered spotlight — deliberate
+   contrast with the dense kit grid, not empty space. */
+.hw-path-zero {
+  display: flex;
+  flex-direction: column;
+}
+
+.hw-solo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0;
+}
+
+.hw-solo svg {
+  width: 180px;
+  max-width: 100%;
+  height: auto;
+  margin-bottom: 0.6rem;
+}
+
+.hw-solo-price {
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: var(--orange);
+  margin: 0;
+  line-height: 1.1;
+}
+
+.hw-solo-note {
+  color: var(--muted);
+  margin: 0;
+}
+
+.hw-solo-cmd {
+  margin: 0.6rem 0 0.9rem;
+}
+
+.hw-card {
+  text-align: center;
+  padding: 1.25rem 1rem 1.25rem;
+  background: var(--bg);
+  border: 1px solid #eee5dc;
+  border-radius: var(--radius);
+}
+
+.hw-card svg {
+  width: 100%;
+  max-width: 128px;
+  height: auto;
+}
+
+.hw-card h3,
+.hw-card h4 {
+  margin: 0.5rem 0 0.25rem;
+}
+
+.hw-card p {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.9rem;
+}
+
+.price {
+  display: inline-block;
+  background: var(--orange-soft);
+  color: var(--orange);
+  font-weight: 700;
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.path-cta {
+  margin: 1rem 0 0;
+}
+
+/* Install option and feature cards ------------------------------------- */
 
 .features {
   display: grid;
   gap: 1rem;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  margin-top: 1.5rem;
+  margin-top: 1rem;
+}
+
+.icon-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--orange-soft);
+  color: var(--orange);
+  margin-bottom: 0.75rem;
+}
+
+.icon-chip svg {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+
+.install-card em,
+.feature-card em {
+  color: var(--muted);
+}
+
+.install-card h3,
+.feature-card h3 {
+  margin: 0 0 0.25rem;
+}
+
+/* Pricing plans -------------------------------------------------------- */
+
+.plans {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  max-width: 46rem;
+}
+
+.plan h3 {
+  margin: 0;
+}
+
+.plan-price {
+  font-size: 2.1rem;
+  font-weight: 800;
+  margin: 0.4rem 0;
+  color: var(--ink);
+}
+
+.plan-price span {
+  font-size: 0.95rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.plan ul {
+  padding-left: 1.1rem;
+  margin: 0.5rem 0 1.25rem;
+}
+
+.plan li {
+  margin-bottom: 0.3rem;
+}
+
+.plan.pro {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 1px var(--orange);
+}
+
+/* Anchor styled like the primary/secondary buttons. */
+.btn-link {
+  display: inline-block;
+  background: var(--orange);
+  color: #fff;
+  padding: 0.6rem 1.1rem;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.btn-link:hover {
+  filter: brightness(1.08);
+}
+
+.btn-link.subtle {
+  background: none;
+  color: var(--ink);
+  border: 1px solid #d8cfc5;
 }
 
 /* Forms -------------------------------------------------------------- */
@@ -787,4 +1038,22 @@ button.danger.subtle {
 
 .onboarding .ok p {
   margin: 0.25rem 0;
+}
+
+/* Notification channel settings popup: definition list of server stats. */
+.settings-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0.75rem 0;
+}
+
+.settings-list dt {
+  color: var(--ink-soft, #6b6259);
+  font-weight: 600;
+}
+
+.settings-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }

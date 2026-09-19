@@ -3,6 +3,7 @@ site_url: https://malcolmmielle.codeberg.page/bark_monitor/@pages
 nav:
     - Home: index.md
     - Install:
+        - 'What to buy': 'hardware.md'
         - 'Install python program': 'install.md'
         - 'Raspberry pi': 'raspberrypi.md'
     - Bots:

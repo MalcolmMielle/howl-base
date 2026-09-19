@@ -8,6 +8,7 @@ import { Verify } from "./verify";
 import { Today } from "./today";
 import { History } from "./history";
 import { Devices } from "./devices";
+import { Notifications } from "./notifications";
 import { Billing } from "./billing";
 import { currentView, navigate, Shell, useAuth, type View } from "./shell";
 
@@ -120,6 +121,13 @@ function Dashboard(): ReactNode {
                 prev.includes(id) ? prev : [...prev, id]
               );
           }}
+          />
+        );
+      case "notifications":
+        return (
+          <Notifications
+            devices={devices ?? []}
+            onDevicesChanged={refreshDevices}
           />
         );
       case "billing":
