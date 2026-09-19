@@ -164,6 +164,33 @@ export const matrixStatus = (): Promise<MatrixStatus> =>
 export const unlinkMatrix = (): Promise<MatrixStatus> =>
   request<MatrixStatus>("/api/matrix/unlink", { method: "POST" });
 
+export interface EmailNotifyStatus {
+  configured: boolean;
+  enabled: boolean;
+  email: string;
+  digest_time: string;
+  digest_tz: string | null;
+  last_notified_at: string | null;
+}
+
+export const emailStatus = (): Promise<EmailNotifyStatus> =>
+  request<EmailNotifyStatus>("/api/email");
+
+export const setEmailNotify = (
+  enabled: boolean,
+  digestTime?: string,
+  tz?: string
+): Promise<EmailNotifyStatus> =>
+  request<EmailNotifyStatus>("/api/email/notify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      enabled,
+      ...(digestTime !== undefined ? { digest_time: digestTime } : {}),
+      ...(tz !== undefined ? { tz } : {}),
+    }),
+  });
+
 export const setAudioConsent = (
   id: number,
   granted: boolean

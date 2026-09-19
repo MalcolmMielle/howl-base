@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
+  emailStatus,
   matrixStatus,
   newPairingCode,
+  setEmailNotify,
   unlinkMatrix,
   type DeviceOut,
+  type EmailNotifyStatus,
   type MatrixStatus,
 } from "./api";
 
@@ -13,10 +16,11 @@ interface NotificationsProps {
   onDevicesChanged: () => void;
 }
 
-// The notification channels this dashboard can configure. Matrix is the
-// first; the list is the seam where web push / email land later.
+// The notification channels this dashboard can configure. Matrix and
+// email are live; web push lands later in the same shape.
 const CHANNELS = [
   { id: "matrix", label: "Matrix" },
+  { id: "email", label: "Email" },
 ] as const;
 
 type ChannelId = (typeof CHANNELS)[number]["id"];
@@ -89,6 +93,7 @@ export function Notifications({
 }: NotificationsProps): ReactNode {
   const [channel, setChannel] = useState<ChannelId>("matrix");
   const [status, setStatus] = useState<MatrixStatus | null>(null);
+  const [mailStatus, setMailStatus] = useState<EmailNotifyStatus | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -100,6 +105,9 @@ export function Notifications({
     matrixStatus()
       .then((body: MatrixStatus): void => setStatus(body))
       .catch(() => setLoadFailed(true));
+    emailStatus()
+      .then((body: EmailNotifyStatus): void => setMailStatus(body))
+      .catch(() => setMailStatus(null));
   };
 
   useEffect(refreshStatus, []);
@@ -148,6 +156,159 @@ export function Notifications({
     } catch {
       // Clipboard access denied: the command stays selectable.
     }
+  };
+
+  // The browser knows the user's IANA zone; the server schedules the
+  // daily digest at their local hour, not the server's.
+  const browserTz = (): string => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+    } catch {
+      return "";
+    }
+  };
+
+  const changeEmail = async (
+    enabled: boolean,
+    digestTime?: string
+  ): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      setMailStatus(await setEmailNotify(enabled, digestTime, browserTz()));
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not change email notifications"
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // State line under the channel name on each card.
+  const channelState = (id: ChannelId): { text: string; on: boolean } => {
+    if (id === "matrix") {
+      if (status === null) {
+        return { text: "Loading…", on: false };
+      }
+      if (!status.configured) {
+        return { text: "Not available", on: false };
+      }
+      return status.linked
+        ? { text: "Connected", on: true }
+        : { text: "Not connected", on: false };
+    }
+    if (mailStatus === null) {
+      return { text: "Loading…", on: false };
+    }
+    if (!mailStatus.configured) {
+      return { text: "Not available", on: false };
+    }
+    return mailStatus.enabled
+      ? { text: "Enabled", on: true }
+      : { text: "Disabled", on: false };
+  };
+
+  const renderEmailPanel = (): ReactNode => {
+    if (mailStatus === null) {
+      return (
+        <p className="fine">
+          Could not load the email notification status — the server may
+          predate the email channel. Restart the API process if it was
+          updated.
+        </p>
+      );
+    }
+    if (!mailStatus.configured) {
+      return (
+        <p className="fine">
+          This server has no SMTP relay configured, so bark summaries
+          cannot be emailed. Ask the operator to set{" "}
+          <code>BARK_CLOUD_SMTP_URL</code>.
+        </p>
+      );
+    }
+    if (mailStatus.enabled) {
+      // Defensive parse: an older backend predates digest_time.
+      const match = /^(\d{2}):(\d{2})$/.exec(mailStatus.digest_time ?? "");
+      const digestHour = match !== null ? Number(match[1]) : 8;
+      const digestMinute = match !== null ? Number(match[2]) : 0;
+      // The minute select works in 5-minute steps: snap the stored
+      // value to the nearest one it can display.
+      const shownMinute = Math.min(55, Math.round(digestMinute / 5) * 5);
+      return (
+        <>
+          <p>
+            A daily barking summary is emailed to{" "}
+            <code>{mailStatus.email}</code> — one digest per day at
+            most, with everything the dog did folded in.
+          </p>
+          <div className="digest-schedule">
+            <label htmlFor="digest-hour">Arrives daily at</label>
+            <select
+              id="digest-hour"
+              value={String(digestHour).padStart(2, "0")}
+              onChange={(event) =>
+                changeEmail(true, `${event.target.value}:${String(digestMinute).padStart(2, "0")}`)
+              }
+              disabled={busy}
+            >
+              {Array.from({ length: 24 }, (_, h) => (
+                <option key={h} value={String(h).padStart(2, "0")}>
+                  {String(h).padStart(2, "0")}
+                </option>
+              ))}
+            </select>
+            <span>:</span>
+            <select
+              id="digest-minute"
+              value={String(shownMinute).padStart(2, "0")}
+              onChange={(event) =>
+                changeEmail(true, `${String(digestHour).padStart(2, "0")}:${event.target.value}`)
+              }
+              disabled={busy}
+            >
+              {Array.from({ length: 12 }, (_, m) => (
+                <option key={m} value={String(m * 5).padStart(2, "0")}>
+                  {String(m * 5).padStart(2, "0")}
+                </option>
+              ))}
+            </select>
+            <span className="fine">
+              · {mailStatus.digest_tz ?? "UTC"} time
+            </span>
+          </div>
+          <button
+            type="button"
+            className="danger subtle"
+            onClick={() => changeEmail(false)}
+            disabled={busy}
+          >
+            Disable email notifications
+          </button>
+        </>
+      );
+    }
+    return (
+      <>
+        <p>
+          Get a daily barking summary by email, sent to{" "}
+          <code>{mailStatus.email}</code> — one message per day at your
+          local 08:00 (changeable once enabled).
+        </p>
+        <button
+          type="button"
+          onClick={() =>
+            changeEmail(true, mailStatus.digest_time ?? "08:00")
+          }
+          disabled={busy}
+        >
+          Enable email notifications
+        </button>
+      </>
+    );
   };
 
   const renderMatrixPanel = (): ReactNode => {
@@ -280,54 +441,58 @@ export function Notifications({
       <div className="card notifications">
         <div
           className="channel-list"
-          role="radiogroup"
+          role="tablist"
           aria-label="Notification channel"
         >
-          {CHANNELS.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              role="radio"
-              aria-checked={channel === entry.id}
-              className={
-                channel === entry.id
-                  ? "channel-card selected"
-                  : "channel-card"
-              }
-              onClick={() => setChannel(entry.id)}
-            >
-              <span className="channel-name">{entry.label}</span>
-              <span
+          {CHANNELS.map((entry) => {
+            const state = channelState(entry.id);
+            return (
+              <button
+                key={entry.id}
+                type="button"
+                role="tab"
+                id={`channel-tab-${entry.id}`}
+                aria-selected={channel === entry.id}
+                aria-controls="channel-panel"
                 className={
-                  status !== null && status.configured && status.linked
-                    ? "channel-state connected"
-                    : "channel-state"
+                  channel === entry.id
+                    ? "channel-card selected"
+                    : "channel-card"
                 }
+                onClick={() => setChannel(entry.id)}
               >
-                {status === null
-                  ? "Loading…"
-                  : !status.configured
-                    ? "Not available"
-                    : status.linked
-                      ? "Connected"
-                      : "Not connected"}
-              </span>
-            </button>
-          ))}
+                <span className="channel-name">{entry.label}</span>
+                <span
+                  className={
+                    state.on ? "channel-state connected" : "channel-state"
+                  }
+                >
+                  {state.text}
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <p className="fine">
-          More channels (web push, email) will appear here.
-        </p>
-        {renderMatrixPanel()}
+        <div
+          className="channel-panel"
+          role="tabpanel"
+          id="channel-panel"
+          aria-labelledby={`channel-tab-${channel}`}
+        >
+          {channel === "matrix" ? renderMatrixPanel() : renderEmailPanel()}
+          {channel === "matrix" && (
+            <div className="channel-actions">
+              <button
+                type="button"
+                className="subtle"
+                onClick={() => setShowSettings(true)}
+              >
+                Matrix settings…
+              </button>
+            </div>
+          )}
+        </div>
       </div>
-
-      <button
-        type="button"
-        className="subtle"
-        onClick={() => setShowSettings(true)}
-      >
-        Channel settings…
-      </button>
       {showSettings && status !== null && (
         <MatrixSettingsDialog
           status={status}

@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     # device asks (a stop queued while the Pi was offline must not
     # silently fire hours later).
     command_ttl_seconds: int = 600
+    # Email digests: a background loop sends each enabled user one
+    # summary per day at their own local hour (users.email_digest_hour
+    # / email_digest_tz, set from the dashboard). This is how often
+    # the loop checks who is due (seconds) — the latency floor on a
+    # digest.
+    email_digest_check_interval_seconds: float = 300.0
     model_config = {"env_prefix": "BARK_CLOUD_"}
 
 

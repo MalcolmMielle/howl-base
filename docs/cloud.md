@@ -131,6 +131,7 @@ port — often a leftover server. Find it with `ss -tlnp | grep :8000`
 | `BARK_CLOUD_MATRIX_PASSWORD` | The bot's Matrix password | unset |
 | `BARK_CLOUD_MATRIX_NOTIFY_MIN_INTERVAL_SECONDS` | Min seconds between bark notifications per user | `300` |
 | `BARK_CLOUD_MATRIX_NOTIFY_INTERVAL_SECONDS` | How often the bot checks for new barks (notification latency floor) | `10.0` |
+| `BARK_CLOUD_EMAIL_DIGEST_CHECK_INTERVAL_SECONDS` | How often the digest loop checks who is due (each user gets one email per day at their chosen local time) | `300` |
 | `BARK_CLOUD_COMMAND_TTL_SECONDS` | Recorder commands older than this are dropped | `600` |
 
 `BARK_CLOUD_SMTP_URL` picks its TLS mode from the port and an optional

@@ -1,6 +1,6 @@
 {
-  "name": "Bark monitor",
-  "short_name": "Bark",
+  "name": "Howl Base",
+  "short_name": "Howl Base",
   "description": "Dashboard for the bark monitor: honest, tamper-evident barking history.",
   "start_url": "/",
   "scope": "/",

@@ -173,6 +173,12 @@ class TestLegacyUpgrade:
             ALTER TABLE users DROP COLUMN matrix_notify_at;
             ALTER TABLE users DROP COLUMN matrix_cursor;
             ALTER TABLE devices DROP COLUMN last_seen;
+            ALTER TABLE users DROP COLUMN email_notify_enabled;
+            ALTER TABLE users DROP COLUMN email_cursor;
+            ALTER TABLE users DROP COLUMN email_notify_at;
+            ALTER TABLE users DROP COLUMN email_digest_hour;
+            ALTER TABLE users DROP COLUMN email_digest_tz;
+            ALTER TABLE users DROP COLUMN email_digest_minutes;
             UPDATE schema_info SET value = '1' WHERE key = 'version';
             """
         )

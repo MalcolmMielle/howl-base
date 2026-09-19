@@ -29,13 +29,26 @@ Version log:
   bark notifications, ``devices.last_seen`` reports liveness for
   ``!status``, and ``commands`` queues recorder control commands the
   device long-polls for.
+- v7: email notifications — ``users.email_notify_enabled`` opts the
+  account in (dashboard toggle), ``users.email_cursor``/
+  ``email_notify_at`` drive the same coalescing as the Matrix bot, and
+  delivery happens at push time through the configured SMTP relay.
+- v8: email digests move to a per-user schedule: ``users.email_digest_hour``
+  (0-23, the user's local hour) and ``users.email_digest_tz`` (IANA
+  timezone, reported by the browser) — a background loop sends each
+  user's digest at their own local time, whatever the server clock
+  says.
+- v9: minute granularity for that schedule: ``users.email_digest_minutes``
+  (minutes of the local day, 08:00 = 480). The v8 hour column is folded
+  into it; a user is due once their local time of day passes it and no
+  digest has gone out on their local date.
 """
 
 import sqlite3
 
 from bark_events import EVENTS_TABLE_TENANT
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 9
 
 # v1: the original 2a/2b schema, kept verbatim so migration of a v1
 # database is "apply nothing, stamp version 1" and fresh databases
@@ -153,6 +166,22 @@ CREATE TABLE IF NOT EXISTS commands (
 );
 """
 
+SCHEMA_V7 = """
+ALTER TABLE users ADD COLUMN email_notify_enabled INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN email_cursor INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN email_notify_at TEXT;
+"""
+
+SCHEMA_V8 = """
+ALTER TABLE users ADD COLUMN email_digest_hour INTEGER NOT NULL DEFAULT 8;
+ALTER TABLE users ADD COLUMN email_digest_tz TEXT;
+"""
+
+SCHEMA_V9 = """
+ALTER TABLE users ADD COLUMN email_digest_minutes INTEGER NOT NULL DEFAULT 480;
+UPDATE users SET email_digest_minutes = email_digest_hour * 60;
+"""
+
 
 MIGRATIONS: dict[int, str] = {
     # 1 -> 2: run the v2 DDL. Safe on a v1 database (all steps are
@@ -175,6 +204,15 @@ MIGRATIONS: dict[int, str] = {
     # log). ADD COLUMN / CREATE TABLE IF NOT EXISTS — safe on an
     # existing v5 database.
     5: SCHEMA_V6,
+    # 6 -> 7: email notifications (see the v7 entry in the version log).
+    # Plain ADD COLUMN — safe on an existing v6 database.
+    6: SCHEMA_V7,
+    # 7 -> 8: per-user digest schedule (see the v8 entry in the version
+    # log). Plain ADD COLUMN — safe on an existing v7 database.
+    7: SCHEMA_V8,
+    # 8 -> 9: minute granularity for the digest schedule (see the v9
+    # entry in the version log).
+    8: SCHEMA_V9,
 }
 
 

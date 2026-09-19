@@ -135,9 +135,9 @@ export function Shell({ auth, view, me, children }: ShellProps): ReactNode {
         <a
           className="brand"
           href={signedIn ? "#/today" : "#/"}
-          aria-label="Bark monitor home"
+          aria-label="Howl Base home"
         >
-          <span aria-hidden="true">🐕</span> Bark monitor
+          <span aria-hidden="true">🐕</span> Howl Base
         </a>
         {signedIn ? (
           <nav className="nav" ref={navRef}>

@@ -33,6 +33,14 @@ Get from pypi with `pip install bark-monitor`.
 > `ai-edge-litert`) is a regular dependency: both `bark-monitor` and
 > `bark-monitor-lite` can record out of the box, no extras needed.
 > The snap ships with it included.
+
+## Docker
+
+The [docker image](docker.md) runs the recorder on any laptop — Windows,
+macOS or Linux — without installing Python or portaudio. The microphone is
+shared with the container through PulseAudio; see the
+[docker documentation](docker.md) for the per-OS setup.
+
 ## Manual install
 
 The bark monitor relies on pyaudio and portaudio.

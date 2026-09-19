@@ -57,8 +57,23 @@ def send_magic_link_email(email: str, link: str) -> str:
     return "log"
 
 
+def smtp_configured() -> bool:
+    """True when ``BARK_CLOUD_SMTP_URL`` parses into a usable relay."""
+    return _parse_smtp_url(get_settings().smtp_url) is not None
+
+
+def deliver_message(message: EmailMessage) -> None:
+    """Send one prepared email through the configured relay.
+
+    Raises on any SMTP failure — callers decide how to surface it.
+    """
+    parts = _parse_smtp_url(get_settings().smtp_url)
+    if parts is None:
+        raise RuntimeError("BARK_CLOUD_SMTP_URL is not configured")
+    _smtp_send_message(message, parts)
+
+
 def _smtp_send(email: str, link: str, parts: tuple[str, int, str, str, str]) -> None:
-    host, port, username, password, tls = parts
     settings = get_settings()
     message = EmailMessage()
     message["To"] = email
@@ -71,7 +86,14 @@ def _smtp_send(email: str, link: str, parts: tuple[str, int, str, str, str]) -> 
         "The link works once and expires in 30 minutes.\n\n"
         "If you did not request it, ignore this email.\n"
     )
+    _smtp_send_message(message, parts)
 
+
+def _smtp_send_message(
+    message: EmailMessage, parts: tuple[str, int, str, str, str]
+) -> None:
+    """Deliver a prepared EmailMessage through the configured relay."""
+    host, port, username, password, tls = parts
     if tls == "ssl":
         server: smtplib.SMTP = smtplib.SMTP_SSL(host, port, timeout=10)
     else:

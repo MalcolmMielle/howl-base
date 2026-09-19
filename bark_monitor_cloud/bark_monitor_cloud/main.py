@@ -18,6 +18,10 @@ if __package__ in (None, ""):
 
 from pathlib import Path
 
+import asyncio
+import sys
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from bark_monitor_cloud.auth_router import router as auth_router
@@ -28,10 +32,25 @@ from bark_monitor_cloud.evidence_router import router as evidence_router
 from bark_monitor_cloud.dashboard_static import mount_dashboard
 from bark_monitor_cloud.db import init_db
 from bark_monitor_cloud.devices_router import router as devices_router
+from bark_monitor_cloud.email_router import router as email_router
 from bark_monitor_cloud.ingest_router import router as ingest_router
 from bark_monitor_cloud.matrix_router import router as matrix_router
 from bark_monitor_cloud.payments import FakeProvider, MollieProvider, PaymentError
 from bark_monitor_cloud import retention
+
+
+async def _digest_loop(app: FastAPI) -> None:
+    """Periodically send due email digests (per-user local hour)."""
+    from bark_monitor_cloud import email_notifier
+    from bark_monitor_cloud.config import get_settings
+
+    interval = get_settings().email_digest_check_interval_seconds
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            email_notifier.send_due_digests(app.state.db)
+        except Exception as error:  # noqa: BLE001 - the loop must survive
+            print(f"[email-notify] digest loop error: {error}", file=sys.stderr)
 
 
 def create_app(db_path: str | None = None) -> FastAPI:
@@ -39,10 +58,21 @@ def create_app(db_path: str | None = None) -> FastAPI:
     from bark_monitor_cloud.config import get_settings
 
     settings = get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        digests = asyncio.create_task(_digest_loop(app))
+        try:
+            yield
+        finally:
+            digests.cancel()
+            await asyncio.gather(digests, return_exceptions=True)
+
     app = FastAPI(
         title="bark-monitor-cloud",
         version="0.1.0",
         description="Hosted dashboard API for bark_monitor devices",
+        lifespan=lifespan,
     )
     resolved = db_path or settings.database_path
     app.state.db = init_db(resolved)
@@ -99,6 +129,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
     app.include_router(ingest_router)
     app.include_router(dashboard_router)
     app.include_router(matrix_router)
+    app.include_router(email_router)
     app.include_router(billing_router)
     app.include_router(evidence_router)
 
