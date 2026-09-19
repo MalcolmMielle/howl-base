@@ -360,6 +360,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../docker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker (Windows, macOS, Linux)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../raspberrypi/" class="md-nav__link">
         
   
@@ -958,8 +986,8 @@ By default, it will read the file <code>config.json</code> but use the option <c
 <p>Missing sections are <code>null</code> — including <code>cloud_parameters</code>, which only
 exists once you <a href="../cloud/#pairing-a-device">pair your device</a> with the
 hosted cloud (the pairing tool fills it in for you).</p>
-<p><strong>Do not edit <code>device_token</code> by hand</strong>; it is written by
-<code>bark-monitor-cloud-pair</code>. <code>matrix_parameters</code>, <code>nextcloud_parameters</code>
+<p><strong>Do not edit <code>device_token</code> by hand</strong>; it is written by the pairing
+step (<code>bark-monitor-cloud-pair-gui</code> or <code>bark-monitor-cloud-pair</code>). <code>matrix_parameters</code>, <code>nextcloud_parameters</code>
 and <code>cloud_parameters</code> can all be present at the same time: the sync
 options combine (see <a href="../storage/">where your data lives</a>).</p>
 </blockquote>

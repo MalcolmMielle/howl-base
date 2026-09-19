@@ -14,7 +14,7 @@
         <link rel="prev" href="../hardware/">
       
       
-        <link rel="next" href="../raspberrypi/">
+        <link rel="next" href="../docker/">
       
       
         
@@ -405,6 +405,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#snap-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Snap commands
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pypi" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -441,6 +452,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../docker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker (Windows, macOS, Linux)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -848,6 +887,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#snap-commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Snap commands
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#pypi" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -912,6 +962,18 @@ List all connections with:</p>
 sudo snap connect bark-monitor:pulseaudio
 sudo snap connect bark-monitor:audio-record
 </code></pre>
+<p>The <code>network</code> and <code>home</code> interfaces connect automatically.</p>
+<h2 id="snap-commands">Snap commands</h2>
+<p>The snap ships the full command set. Commands other than <code>bark-monitor</code>
+are prefixed with the snap name:</p>
+<pre><code class="language-bash">bark-monitor                          # record with the Telegram bot
+bark-monitor.bark-monitor-lite        # TFLite model, lighter on a Pi
+bark-monitor.bark-monitor-cloud-pair  # pair with the hosted cloud
+bark-monitor.bark-monitor-cloud-record  # record to the hosted cloud
+</code></pre>
+<p>The pip package installs the same tools without the prefix, as
+<code>bark-monitor-lite</code>, <code>bark-monitor-cloud-pair</code> and
+<code>bark-monitor-cloud-record</code>.</p>
 <h2 id="pypi">Pypi</h2>
 <p>Get from pypi with <code>pip install bark-monitor</code>.</p>
 <blockquote>
