@@ -3,6 +3,9 @@
 Covers: audio-url refused without consent (403), unknown event hash
 refused (404), full upload -> download roundtrip, consent withdrawal
 deletes rows AND bytes (GDPR), device deletion removes audio too.
+
+Audio upload is an owner-only feature (free tier: see test_limits.py),
+so every paired account here is the operator.
 """
 
 import os
@@ -41,8 +44,19 @@ def _auth_headers(client: TestClient, email: str = "user@example.com") -> dict:
     return {"Authorization": f"Bearer {response.json()['token']}"}
 
 
+def _make_owner(email: str) -> None:
+    """Audio upload is owner-only; the role is set in the database."""
+    connection = sqlite3.connect(os.environ["BARK_CLOUD_DATABASE_PATH"])
+    connection.execute(
+        "UPDATE users SET role = 'owner' WHERE email = ?", (email,)
+    )
+    connection.commit()
+    connection.close()
+
+
 def _pair(client: TestClient, email: str = "user@example.com") -> dict:
     headers = _auth_headers(client, email)
+    _make_owner(email)
     response = client.post("/devices", json={"name": "Living room"}, headers=headers)
     assert response.status_code == 201
     device = response.json()

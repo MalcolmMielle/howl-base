@@ -13,8 +13,9 @@ The pruner therefore works per device:
    it just starts later.
 
 The device is unaffected (its local store keeps everything) — only
-what the *cloud* retains is limited, which is exactly the tier limit
-we want: "7-day history" is about what the cloud shows and stores.
+what the *cloud* retains is limited, which is exactly the free-tier
+limit we want: the history window is about what the cloud shows and
+stores. The cloud remains a mirror, never the source of truth.
 
 Anchors are honest about what happened: a ``verified: true`` result
 means "the retained chain verifies", never "nothing was ever pruned".
@@ -25,8 +26,7 @@ from datetime import timedelta
 from typing import Any
 
 from bark_events import GENESIS_HASH
-from bark_monitor_cloud import tiers
-from bark_monitor_cloud.config import get_settings
+from bark_monitor_cloud import limits
 from bark_monitor_cloud.db import iso, utcnow
 
 
@@ -83,23 +83,19 @@ def prune_device_events(
     return int(deleted or 0)
 
 def prune_user(connection: sqlite3.Connection, user: dict[str, Any]) -> int:
-    """Prune every device of one user according to their tier.
+    """Prune every device of one user to their retention window.
 
-    Returns total deleted events. Pro users: cutoff 10 years — a no-op
-    by design (nothing gets deleted short of a decade).
+    Returns total deleted events. Unlimited history (``history_days``
+    is None — the owner, or a self-hoster who disabled the window) is
+    a no-op by design: nothing gets deleted.
 
-    Kill switch: ``BARK_CLOUD_FREE_TIER_RETENTION_DAYS=0`` (the default)
-    disables pruning entirely — self-hosters keep everything.
+    Kill switch: ``BARK_CLOUD_FREE_TIER_RETENTION_DAYS=0`` makes every
+    non-owner unlimited too — self-hosters keep everything.
     """
-    override = get_settings().free_tier_retention_days
-    if override <= 0:
-        return 0  # disabled: keep everything
-    limits = tiers.user_limits(connection, user)
-    cutoff = (
-        iso(utcnow() - timedelta(days=override))
-        if not limits.is_pro
-        else limits.history_cutoff()
-    )
+    user_limits = limits.get_limits(user)
+    if user_limits.history_days is None:
+        return 0  # unlimited: keep everything
+    cutoff = iso(utcnow() - timedelta(days=user_limits.history_days))
     devices = connection.execute(
         "SELECT id FROM devices WHERE user_id = ?", (user["id"],)
     ).fetchall()

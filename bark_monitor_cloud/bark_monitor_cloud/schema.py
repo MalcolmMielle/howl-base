@@ -42,13 +42,24 @@ Version log:
   (minutes of the local day, 08:00 = 480). The v8 hour column is folded
   into it; a user is due once their local time of day passes it and no
   digest has gone out on their local date.
+- v10: roles replace billing tiers: ``users.role`` ('user' default,
+  'owner' = the operator, set only by hand in the database). The
+  billing-era ``users.tier`` column and the subscriptions/payments
+  tables stay untouched — removing columns would destroy the
+  operator's historical data for no benefit; the code simply stopped
+  reading them when Mollie was removed.
+- v11: the waitlist — one row per email (``waitlist``), collected by
+  the public ``POST /waitlist`` for people who want more than the
+  free tier. Emails are the operator's to read (owner-gated
+  ``GET /api/waitlist`` or directly in the database); no verification
+  or mailing happens from the cloud itself.
 """
 
 import sqlite3
 
 from bark_events import EVENTS_TABLE_TENANT
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 11
 
 # v1: the original 2a/2b schema, kept verbatim so migration of a v1
 # database is "apply nothing, stamp version 1" and fresh databases
@@ -182,6 +193,17 @@ ALTER TABLE users ADD COLUMN email_digest_minutes INTEGER NOT NULL DEFAULT 480;
 UPDATE users SET email_digest_minutes = email_digest_hour * 60;
 """
 
+SCHEMA_V10 = """
+ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user';
+"""
+
+SCHEMA_V11 = """
+CREATE TABLE IF NOT EXISTS waitlist (
+    email      TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL
+);
+"""
+
 
 MIGRATIONS: dict[int, str] = {
     # 1 -> 2: run the v2 DDL. Safe on a v1 database (all steps are
@@ -213,6 +235,13 @@ MIGRATIONS: dict[int, str] = {
     # 8 -> 9: minute granularity for the digest schedule (see the v9
     # entry in the version log).
     8: SCHEMA_V9,
+    # 9 -> 10: roles replace billing tiers (see the v10 entry in the
+    # version log). Plain ADD COLUMN — safe on an existing v9
+    # database; existing accounts become 'user' (the free tier).
+    9: SCHEMA_V10,
+    # 10 -> 11: the waitlist (see the v11 entry in the version log).
+    # CREATE TABLE IF NOT EXISTS — safe on an existing v10 database.
+    10: SCHEMA_V11,
 }
 
 

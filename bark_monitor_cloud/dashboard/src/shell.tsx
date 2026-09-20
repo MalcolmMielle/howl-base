@@ -5,11 +5,11 @@ import { storedToken, storeToken, type Me } from "./api";
 export type View =
   | "landing"
   | "verify"
+  | "waitlist"
   | "today"
   | "history"
   | "devices"
-  | "notifications"
-  | "billing";
+  | "notifications";
 interface ViewLink {
   view: View;
   label: string;
@@ -20,7 +20,6 @@ const NAV_LINKS: ViewLink[] = [
   { view: "history", label: "History" },
   { view: "devices", label: "Devices" },
   { view: "notifications", label: "Notifications" },
-  { view: "billing", label: "Subscription" },
 ];
 
 const EMAIL_KEY = "bark-cloud-email";
@@ -31,11 +30,11 @@ export function currentView(): View {
   const hash = window.location.hash.replace(/^#\/?/, "").split("?")[0];
   switch (hash) {
     case "verify":
+    case "waitlist":
     case "today":
     case "history":
     case "devices":
     case "notifications":
-    case "billing":
       return hash;
     default:
       return storedToken() === null ? "landing" : "today";
@@ -106,8 +105,8 @@ export function Shell({ auth, view, me, children }: ShellProps): ReactNode {
 
   useEffect(() => {
     // Slide the underline to the active tab. Position is measured from
-    // the DOM because tab widths change (e.g. "Subscription • Pro" once
-    // the tier loads), so a ResizeObserver re-measures on any relayout.
+    // the DOM because tab widths change on any relayout, so a
+    // ResizeObserver re-measures on every change.
     const nav = navRef.current;
     const indicator = indicatorRef.current;
     if (nav === null || indicator === null) {
@@ -142,21 +141,15 @@ export function Shell({ auth, view, me, children }: ShellProps): ReactNode {
         {signedIn ? (
           <nav className="nav" ref={navRef}>
             <span className="nav-indicator" ref={indicatorRef} aria-hidden="true" />
-            {NAV_LINKS.map((link) => {
-              const label =
-                link.view === "billing" && me
-                  ? `${link.label} • ${me.tier === "pro" ? "Pro" : "Free"}`
-                  : link.label;
-              return (
-                <a
-                  key={link.view}
-                  href={`#/${link.view}`}
-                  className={view === link.view ? "nav-link active" : "nav-link"}
-                >
-                  {label}
-                </a>
-              );
-            })}
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.view}
+                href={`#/${link.view}`}
+                className={view === link.view ? "nav-link active" : "nav-link"}
+              >
+                {link.label}
+              </a>
+            ))}
             <button type="button" className="sign-out" onClick={auth.signOut}>
               Sign out
             </button>
@@ -167,6 +160,23 @@ export function Shell({ auth, view, me, children }: ShellProps): ReactNode {
           </a>
         )}
       </header>
+      {signedIn && me !== null && me.role === "user" ? (
+        // The waitlist door: the free tier's limits, in human words,
+        // pointing at the cloud's own waitlist page (or the operator's
+        // configured external one).
+        <div className="free-tier-banner" role="note">
+          <span>
+            Free tier: {me.history_days} days of history, one device.{" "}
+            {me.waitlist_url.startsWith("http") ? (
+              <a href={me.waitlist_url} target="_blank" rel="noreferrer">
+                Want more? Join the waitlist.
+              </a>
+            ) : (
+              <a href="#/waitlist">Want more? Join the waitlist.</a>
+            )}
+          </span>
+        </div>
+      ) : null}
       <main className="content">{children}</main>
       <footer className="footer">
         <span>

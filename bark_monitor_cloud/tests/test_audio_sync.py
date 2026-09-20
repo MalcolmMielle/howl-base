@@ -70,6 +70,12 @@ def _setup_cloud(tmp_path: Path) -> tuple[TestClient, dict]:
         "/devices/pair",
         json={"pairing_code": device["pairing_code"], "device_uid": "test-uid"},
     ).json()
+    # Audio upload is owner-only (free tier keeps audio on the device,
+    # which is the default): the synced account here is the operator.
+    connection.execute(
+        "UPDATE users SET role = 'owner' WHERE email = 'dev@example.com'"
+    )
+    connection.commit()
     return client, {
         "headers": headers,
         "device_token": pair["device_token"],

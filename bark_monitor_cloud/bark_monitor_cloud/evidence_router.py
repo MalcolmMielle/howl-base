@@ -8,10 +8,10 @@ with the stored events can recompute every line. That is the point: an
 evidence PDF is a snapshot of the tamper-evident chain, not a claim the
 app makes on its own.
 
-Generation is metered against the free tier's PDF limit (``tiers.pdfs_per_month``).
-A per-user, per-month counter in ``pdf_meters`` does the counting, so the
-limit is real from day one and the number in the PDF always matches what
-the dashboard badge shows.
+Reports are an owner-only feature (see limits.py): a free-tier account
+gets a structured 403 ``limit_exceeded`` pointing at the waitlist. The
+generator itself stays — it is independent of any billing machinery
+and simply serves the operator's account.
 """
 
 import json
@@ -21,7 +21,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
-from bark_monitor_cloud import chain, retention, tiers
+from bark_monitor_cloud import chain, limits, retention
 from bark_monitor_cloud.db import utcnow
 from bark_monitor_cloud.deps import get_current_user, get_db
 from bark_monitor_cloud.pdf import EvidenceReport, build_evidence_pdf
@@ -140,11 +140,12 @@ def evidence_report(
     connection=Depends(get_db),
     user=Depends(get_current_user),
 ) -> Response:
-    """One evidence PDF for a verified episode, metered per month.
+    """One evidence PDF for a verified episode.
 
-    Ownership is checked on the device; the episode must belong to it. A
-    free user is stopped at ``pdfs_per_month`` (a 403 naming the limit and
-    the upgrade); pro users are only bounded by their larger allowance.
+    Ownership is checked on the device; the episode must belong to it.
+    Reports are limited through ``limits.get_limits`` — a free-tier
+    account is refused with a structured 403 naming the limit and
+    pointing at the waitlist; the owner is unbounded.
     """
     device = connection.execute(
         "SELECT * FROM devices WHERE id = ? AND user_id = ?",
@@ -160,20 +161,8 @@ def evidence_report(
     if episode is None:
         raise HTTPException(status_code=404, detail="no such episode")
 
-    limits = tiers.user_limits(connection, user)
-    used = tiers.pdfs_used_this_month(connection, user["id"])
-    if used >= limits.pdfs_per_month:
-        raise HTTPException(
-            status_code=403,
-            detail=(
-                f"{limits.tier} plan includes {limits.pdfs_per_month} evidence "
-                f"PDF(s) per month, and the limit is reached. Upgrade to pro for "
-                f"{limits.pdfs_per_month * 40} more."
-            ),
-        )
-
-    tiers.consume_pdf_meter(connection, user["id"])
-    connection.commit()
+    if not limits.get_limits(user).reports_allowed:
+        raise limits.limit_exceeded(limits.LIMIT_REPORTS)
 
     report = _report_for(connection, dict(device), dict(episode))
     pdf_bytes = build_evidence_pdf(report)

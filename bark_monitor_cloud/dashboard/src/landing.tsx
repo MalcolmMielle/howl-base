@@ -209,10 +209,11 @@ export function Landing(): ReactNode {
         </div>
       </section>
 
-      <h2>Simple pricing</h2>
+      <h2>Free tier, open to everyone</h2>
       <p className="section-sub">
-        Start free, upgrade only if you need more. Both plans run on the
-        same hardware — your Pi keeps recording either way.
+        The hosted cloud is free: 3 days of history, one device. Your Pi
+        keeps recording and keeps everything locally either way — the
+        cloud is a mirror, never the source of truth.
       </p>
       <section className="plans">
         <div className="card plan">
@@ -220,25 +221,23 @@ export function Landing(): ReactNode {
           <p className="plan-price">CHF 0</p>
           <ul>
             <li>1 device</li>
-            <li>7-day history</li>
-            <li>1 evidence PDF / month</li>
+            <li>3-day history on the cloud mirror</li>
+            <li>Everything kept on your own device</li>
           </ul>
           <a className="btn-link subtle" href="#signin">
             Start free
           </a>
         </div>
-        <div className="card plan pro">
-          <h3>Pro</h3>
-          <p className="plan-price">
-            €5<span> /month, cancel anytime</span>
-          </p>
+        <div className="card plan">
+          <h3>Want more?</h3>
+          <p className="plan-price">Tell us</p>
           <ul>
-            <li>10 devices</li>
-            <li>90-day history</li>
-            <li>40 evidence PDFs / month</li>
+            <li>Longer history, more devices</li>
+            <li>Audio uploads and evidence reports</li>
+            <li>Shaped by what you actually need</li>
           </ul>
-          <a className="btn-link" href="#signin">
-            Start free, upgrade later
+          <a className="btn-link" href="#/waitlist">
+            Join the waitlist
           </a>
         </div>
       </section>

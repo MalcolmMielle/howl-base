@@ -4,12 +4,18 @@ Day totals are *derived from the verified events*, not mirrored: bark
 payloads carry the device-local day key, and both sides derive totals
 with the same shared code (``bark_events.day_totals_from_events``).
 Dashboard numbers are therefore recomputable from the chain — the
-property the evidence PDF in Phase 2d will rely on.
+property the evidence PDF relies on.
 
 Every endpoint accepts one or more `device_id` query params: the
 dashboard aggregates across the selected devices (All = every device).
 A single `device_id` behaves exactly as before — one device, same
 numbers — so existing callers (device CLI, e2e, seed) are unaffected.
+
+Free-tier retention is enforced on reads as well as at ingest: the
+user's ``limits.get_limits`` window caps every event list here (day
+totals, activity feed, event counts), so no endpoint can leak events
+older than the account's history window — even ones still in the
+database from before a role change.
 
 Chain verification is anchor-aware: for a device whose free-tier
 retention pruned old events, the retained chain verifies starting at
@@ -17,16 +23,27 @@ the retention anchor (see retention.py) instead of true genesis.
 """
 
 import json
+from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
 
-from bark_monitor_cloud import chain, retention, tiers
+from bark_monitor_cloud import chain, limits, retention
 from bark_monitor_cloud.audio import LocalAudioStorage
+from bark_monitor_cloud.db import iso, utcnow
 from bark_monitor_cloud.deps import get_current_user, get_db
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
+
+
+def _visible_cutoff(user: dict[str, Any]) -> str | None:
+    """ISO timestamp: events older than this are not shown to this
+    user. ``None`` = unlimited history (show everything stored)."""
+    history_days = limits.get_limits(user).history_days
+    if history_days is None:
+        return None
+    return iso(utcnow() - timedelta(days=history_days))
 
 
 def _own_devices(
@@ -46,23 +63,27 @@ def _own_devices(
 
 
 def _device_events(
-    connection: Any, device_id: int, kinds: list[str] | None = None
+    connection: Any,
+    device_id: int,
+    kinds: list[str] | None = None,
+    cutoff: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Events with the payload decoded (day totals, feeds)."""
-    rows: list[Any] = []
-    if kinds is None:
-        rows = connection.execute(
-            "SELECT timestamp, kind, payload, prev_hash, hash FROM events"
-            " WHERE device_id = ? ORDER BY id ASC",
-            (device_id,),
-        ).fetchall()
-    else:
+    """Events with the payload decoded (day totals, feeds). Events
+    older than ``cutoff`` are excluded (free-tier window)."""
+    where = "WHERE device_id = ?"
+    params: list[Any] = [device_id]
+    if kinds is not None:
         placeholders = ", ".join("?" for _ in kinds)
-        rows = connection.execute(
-            f"SELECT timestamp, kind, payload, prev_hash, hash FROM events"
-            f" WHERE device_id = ? AND kind IN ({placeholders}) ORDER BY id ASC",
-            (device_id, *kinds),
-        ).fetchall()
+        where += f" AND kind IN ({placeholders})"
+        params.extend(kinds)
+    if cutoff is not None:
+        where += " AND timestamp >= ?"
+        params.append(cutoff)
+    rows = connection.execute(
+        f"SELECT timestamp, kind, payload, prev_hash, hash FROM events"
+        f" {where} ORDER BY id ASC",
+        tuple(params),
+    ).fetchall()
     return [dict(row) for row in rows]
 
 
@@ -82,16 +103,17 @@ def me(
     user: dict[str, Any] = Depends(get_current_user),
     connection=Depends(get_db),
 ) -> dict[str, Any]:
-    """The signed-in user: email + tier + limits. The dashboard badge
-    and every gating message read from here."""
-    limits = tiers.user_limits(connection, user)
+    """The signed-in user: role, limits, and where the waitlist lives.
+    The dashboard banner and every gating message read from here."""
+    user_limits = limits.get_limits(user)
     return {
         "email": user["email"],
-        "tier": limits.tier,
-        "max_devices": limits.max_devices,
-        "history_days": limits.history_days,
-        "pdfs_per_month": limits.pdfs_per_month,
-        "pdfs_used_this_month": tiers.pdfs_used_this_month(connection, user["id"]),
+        "role": user_limits.role,
+        "history_days": user_limits.history_days,
+        "max_devices": user_limits.max_devices,
+        "audio_allowed": user_limits.audio_allowed,
+        "reports_allowed": user_limits.reports_allowed,
+        "waitlist_url": limits.waitlist_link(),
     }
 
 
@@ -125,6 +147,7 @@ def audio_download(
         )
     return RedirectResponse(storage.download_url(connection, device_id, event_hash))
 
+
 @router.get("/days")
 def days(
     device_ids: list[int] = Query(alias="device_id"),
@@ -132,9 +155,10 @@ def days(
     connection=Depends(get_db),
 ) -> dict[str, int]:
     devices = _own_devices(connection, user["id"], device_ids)
+    cutoff = _visible_cutoff(user)
     totals: dict[str, int] = {}
     for device in devices:
-        events = _device_events(connection, device["id"], kinds=["bark"])
+        events = _device_events(connection, device["id"], kinds=["bark"], cutoff=cutoff)
         for day, seconds in chain.day_totals_from_events(events).items():
             totals[day] = totals.get(day, 0) + seconds
     return totals
@@ -148,13 +172,21 @@ def activities(
     connection=Depends(get_db),
 ) -> list[dict[str, Any]]:
     devices = _own_devices(connection, user["id"], device_ids)
+    cutoff = _visible_cutoff(user)
     out: list[dict[str, Any]] = []
     for device in devices:
-        rows = connection.execute(
-            "SELECT timestamp, payload, hash FROM events WHERE device_id = ?"
-            " AND kind = 'activity' ORDER BY id DESC",
-            (device["id"],),
-        ).fetchall()
+        if cutoff is None:
+            rows = connection.execute(
+                "SELECT timestamp, payload, hash FROM events WHERE device_id = ?"
+                " AND kind = 'activity' ORDER BY id DESC",
+                (device["id"],),
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                "SELECT timestamp, payload, hash FROM events WHERE device_id = ?"
+                " AND kind = 'activity' AND timestamp >= ? ORDER BY id DESC",
+                (device["id"], cutoff),
+            ).fetchall()
         for row in rows:
             payload = json.loads(row["payload"])
             out.append(
@@ -182,15 +214,20 @@ def integrity(
     Anchored: a pruned device verifies from its retention anchor.
 
     ``event_count`` mirrors the dashboard stat: dog-related events
-    only (barks, activities) — recording start/stop bookkeeping is
-    verified but not counted.
+    only (barks, activities) within the user's visible history
+    window — recording start/stop bookkeeping is verified but not
+    counted, and events older than the free-tier window are never
+    reported, not even as a count. The verification verdict itself
+    covers everything stored: it says "what the cloud retained
+    verifies", regardless of the window.
     """
     devices = _own_devices(connection, user["id"], device_ids)
+    cutoff = _visible_cutoff(user)
     verified = True
     event_count = 0
     head_hash: str | None = None
     for device in devices:
-        events = _device_events(connection, device["id"])
+        events = _device_events(connection, device["id"], cutoff=cutoff)
         event_count += chain.mirrored_event_count(events)
         if not retention.anchored_verify_chain(
             connection, device["id"], _raw_events(connection, device["id"])

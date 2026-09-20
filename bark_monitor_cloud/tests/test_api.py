@@ -215,9 +215,14 @@ class TestDevices:
         freed, and a fresh pairing code makes it show as an honest
         empty slot instead of a lying 'paired' badge."""
         pair = _pair(client)  # "Living room" owns uid-123
-        # A second device needs pro (free = 1): fake-provider upgrade.
-        checkout = client.post("/billing/checkout", headers=pair["headers"]).json()
-        client.post(checkout["checkout_url"])
+        # A second device needs the owner role (free tier = 1): the
+        # operator sets it directly in the database.
+        connection = sqlite3.connect(os.environ["BARK_CLOUD_DATABASE_PATH"])
+        connection.execute(
+            "UPDATE users SET role = 'owner' WHERE email = 'user@example.com'"
+        )
+        connection.commit()
+        connection.close()
         second = client.post(
             "/devices", json={"name": "Kitchen Pi"}, headers=pair["headers"]
         )
@@ -607,12 +612,16 @@ class TestMultiDevice:
     def _two_devices(self, client: TestClient) -> dict:
         """Two paired devices, each with its own 2-event chain.
 
-        Two devices for one user is pro-tier usage since 2c: upgrade
-        through the fake provider first so creation is allowed.
+        Two devices for one user is owner-tier usage: the operator
+        sets the role directly in the database so creation is allowed.
         """
         headers = _auth_headers(client)
-        checkout = client.post("/billing/checkout", headers=headers).json()
-        client.post(checkout["checkout_url"])
+        connection = sqlite3.connect(os.environ["BARK_CLOUD_DATABASE_PATH"])
+        connection.execute(
+            "UPDATE users SET role = 'owner' WHERE email = 'user@example.com'"
+        )
+        connection.commit()
+        connection.close()
         devices = []
         for name in ("Garden", "Living room"):
             response = client.post(

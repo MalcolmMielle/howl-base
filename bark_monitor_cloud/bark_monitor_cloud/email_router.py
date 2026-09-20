@@ -13,7 +13,7 @@ import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from bark_monitor_cloud.deps import get_current_user, get_db
 from bark_monitor_cloud.email import smtp_configured
@@ -64,6 +64,10 @@ def email_status(
 
 
 class EmailNotifyToggle(BaseModel):
+    # extra="forbid": fields like ``role`` are a 422, not a silent
+    # ignore (role is operator-only, set directly in the database).
+    model_config = ConfigDict(extra="forbid")
+
     enabled: bool
     digest_time: str = ""
     tz: str = ""

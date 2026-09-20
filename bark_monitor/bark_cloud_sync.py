@@ -9,10 +9,12 @@ appends) and stores the acked device-local event id.
 Audio (Phase 2c): `save_audio` converts the recorder's WAV files to
 FLAC (lossless, ~half the size) and uploads each one against its
 activity event's chain hash. Upload is opt-in per device on the
-cloud (audio consent); without consent the cloud refuses and the
-device stops retrying that file. The cloud may hand out a presigned
-R2 URL (direct-to-bucket upload) or its own ingest path — both are
-plain HTTP PUTs from the device's point of view.
+cloud (audio consent) and an owner-only feature of the hosted
+service; when the cloud refuses (403) the device keeps the
+recording locally — which is already the default — and stops
+retrying that file. The cloud may hand out a presigned R2 URL
+(direct-to-bucket upload) or its own ingest path — both are plain
+HTTP PUTs from the device's point of view.
 """
 
 import io
@@ -209,9 +211,22 @@ class BarkCloudSync(BaseSync):
                 timeout=self._timeout,
             )
             if response.status_code == 403:
-                # No audio consent for this device: the cloud refuses
-                # and always will until the user opts in. Stop asking
-                # for this file (ack it) so we don't spam the server.
+                # The cloud refuses and always will until something
+                # changes server-side: either audio consent is not
+                # granted for this device, or the account's plan does
+                # not include audio (free tier — the recording stays
+                # here, which is already the default). The refusal
+                # carries a human-friendly reason; log it and stop
+                # asking for this file (ack it) so we don't spam the
+                # server.
+                try:
+                    detail = response.json()["detail"]
+                    reason = (
+                        detail["message"] if isinstance(detail, dict) else str(detail)
+                    )
+                except (ValueError, KeyError, TypeError):
+                    reason = "the cloud does not accept this upload"
+                logger.warning(f"audio upload refused, kept locally: {reason}")
                 acked_hashes.add(event_hash)
                 _append_audio_ack(ack_file, event_hash)
                 continue

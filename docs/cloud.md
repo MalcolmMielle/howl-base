@@ -1,9 +1,10 @@
 # Hosted cloud sync
 
-> The hosted cloud is under active development and not open for sign-up
-> yet. Everything below describes the behaviour you get when you point
-> your device at a server running the current code — including the
-> dashboard UI this page documents.
+> The hosted cloud is open to everyone as a **free tier with limits**
+> (see [Free tier and limits](#free-tier-and-limits)). Everything
+> below describes the behaviour you get when you point your device at
+> a server running the current code — including the dashboard UI this
+> page documents.
 
 The hosted cloud is an optional companion service for the bark monitor.
 Your device keeps working exactly as before — recording, bots, local
@@ -155,11 +156,8 @@ port — often a leftover server. Find it with `ss -tlnp | grep :8000`
 | `BARK_CLOUD_SMTP_FROM` | From: address for the emails | `bark monitor <noreply@…>` |
 | `BARK_CLOUD_BASE_URL` | Origin for links in emails | unset: request host |
 | `BARK_CLOUD_FORWARDED_ALLOW_IPS` | Proxy trust for `X-Forwarded-For` | unset |
-| `BARK_CLOUD_FREE_TIER_RETENTION_DAYS` | Free-tier history window in days; `0` keeps everything | `0` (disabled) |
-| `BARK_CLOUD_PAYMENT_PROVIDER` | `mollie` for real payments | unset: in-process fake |
-| `BARK_CLOUD_MOLLIE_API_KEY` | Mollie API key (`live_…` or `test_…`) | unset |
-| `BARK_CLOUD_PRO_PRICE` | Pro subscription price | `5.00` |
-| `BARK_CLOUD_PRO_CURRENCY` | Price currency | `EUR` |
+| `BARK_CLOUD_FREE_TIER_RETENTION_DAYS` | Free-tier history window in days; `0` keeps everything (self-hosters) | `3` |
+| `BARK_CLOUD_WAITLIST_URL` | External signup page for the waitlist; unset = the cloud's own mailing waitlist (`/#/waitlist`) | unset |
 | `BARK_CLOUD_AUDIO_STORAGE` | `r2` to store recordings in Cloudflare R2 | unset: local disk |
 | `BARK_CLOUD_R2_ACCOUNT_ID` | R2 account id | unset |
 | `BARK_CLOUD_R2_ACCESS_KEY_ID` | R2 token access key id | unset |
@@ -227,72 +225,79 @@ uv run --package bark-monitor-cloud \
 Then sign in from the dashboard with that email. Re-running wipes and
 re-seeds the account's devices.
 
-## Plans and billing (2c)
+## Free tier and limits
 
-There are two tiers, and every limit is enforced server-side:
+There is no paid tier and no billing: the hosted cloud is a free tier,
+open to everyone, with limits that fit on one small server run by one
+human. Two roles exist (`users.role`), and every limit is enforced
+server-side through a single function (`get_limits` in
+`bark_monitor_cloud/limits.py`) — the dashboard and the CLI read the
+same numbers:
 
-| | free | pro |
+| | `user` (free, default) | `owner` (the operator) |
 |---|---|---|
-| Devices | 1 | 10 |
-| Cloud history | 7 days | 10 years |
-| Evidence PDFs | 2 / month | 40 / month |
+| Devices | 1 | unlimited |
+| Cloud history | 3 days | unlimited |
+| Audio upload (FLAC, consent-gated) | not allowed | allowed |
+| Evidence PDF report | not allowed | allowed |
 
-Your tier lives in `users.tier` and is flipped **only** by billing
-events (checkout paid, subscription canceled) — there is no API to
-set it by hand. When a free account hits the device limit, creating
-another returns `402` with an upgrade hint; the dashboard shows the
-same numbers from `GET /api/me`.
+The rationale is what one small server can hold with headroom: a
+3-day mirror per account keeps SQLite and disk usage tiny, one device
+covers the typical case (a Pi by the window), and audio plus evidence
+reports are the expensive bits — storage and CPU — so they stay with
+the operator until there is a reason to offer more. None of it limits
+the device itself: your `recording.db` always keeps everything, the
+cloud is a mirror, never the source of truth.
 
-Payments run behind a `PaymentProvider` interface
-(`bark_monitor_cloud/payments.py`):
+### The waitlist door
 
-* **fake** (default): an in-memory provider with no network. The
-  checkout URL points at `/billing/fake/pay/<ref>` on the server
-  itself, which renders a small **simulated checkout page** — like
-  Mollie's hosted checkout, minus money. Click Pay and the payment
-  flips to paid, running the exact same event handling a real webhook
-  would. This is how you try pro mode without subscribing: Upgrade →
-  Pay → you're back on the dashboard as pro (Cancel subscription
-  drops you to free again). Test suite and dev server use it too.
-* **mollie**: the real thing (`BARK_CLOUD_PAYMENT_PROVIDER=mollie` +
-  `BARK_CLOUD_MOLLIE_API_KEY`), on Mollie's official Python SDK
-  (`mollie-api-py`) — the SDK owns the URL topology, including the
-  customer-scoped subscription endpoints. Checkout creates a customer
-  and a first payment; the webhook (`POST /billing/webhook`,
-  form-encoded `id=<payment_ref>` like Mollie sends) re-fetches the
-  payment and activates the subscription on `paid`. Cancel is
-  customer-scoped too: the user row's `mollie_customer_id` is looked
-  up and passed along. A missing customer id fails the cancel loudly
-  rather than silently keep billing. Unknown payment refs are
-  answered `200 {"status": "ignored"}` so Mollie stops retrying.
+When a limit is hit, the API answers a structured
+`limit_exceeded` error (naming the limit) and the dashboard shows a
+banner; both carry a human-friendly message pointing at the
+**waitlist** — a mailing waiting list, so nobody has to open a
+repository issue to ask for more.
 
-Cancel from the dashboard cancels at the provider and drops the
-account back to free; no proration, the limits simply re-apply.
+The list is part of the cloud itself, deliberately simple:
 
-### Recovering a purchase
+* **Joining**: `/#/waitlist` on the dashboard — a plain email form,
+  no account needed (`POST /waitlist` for anything else that wants
+  to point at it). One row per email, friendly re-subscriptions, no
+  verification mail.
+* **Reading it**: the list is the operator's. `GET /api/waitlist`
+  (owner role) returns what has been collected, oldest first — or
+  read the `waitlist` table directly in the database.
+* **The cloud never sends mail from here.** When there is something
+  to tell the list, the operator exports the addresses and mails
+  from wherever they already send mail.
 
-Two mechanisms, both scoped to the signed-in user:
+Already running a mailing list elsewhere? Point
+`BARK_CLOUD_WAITLIST_URL` at its signup page and every waitlist
+pointer — banner, landing page, limit messages — uses that instead.
 
-* **Resume**: an abandoned checkout is not lost. `GET /billing/me`
-  reports the open payment (and `POST /billing/checkout` returns the
-  *same* checkout URL instead of minting a second payment — Mollie
-  checkout links live roughly an hour). The Upgrade button becomes
-  *Resume checkout*.
-* **Re-check**: the *I already paid — re-check* button asks the
-  provider directly what happened to this account's payments, and
-  applies what it finds — covering the case where a payment genuinely
-  succeeded but the provider's notification never arrived.
+### Roles are not for sale (or for the API)
 
-Lost your session entirely? The account is keyed by email: request a
-new magic link from any browser and everything — tier, devices,
-history — is still there.
+`users.role` is written **only by the operator, directly in the
+database** — no API endpoint can change it (request bodies reject
+unknown fields with a 422, and no code path touches the column; the
+test suite enforces both). Grant yourself unlimited access on a
+self-hosted server the same way:
+
+```sql
+UPDATE users SET role = 'owner' WHERE email = 'you@example.com';
+```
+
+The billing-era tables (`subscriptions`, `payments`) and the
+`users.tier` column still exist in the database for schema history,
+but nothing reads or writes them anymore.
 ## Retention (free-tier history)
 
-The 7-day free history is enforced on the cloud mirror only — the
-device store always keeps everything. With
-`BARK_CLOUD_FREE_TIER_RETENTION_DAYS` set (self-hosters: leave it `0`
-to keep everything), every event push also prunes that user's events
-older than the window.
+The 3-day free history is enforced on the cloud mirror only — the
+device store always keeps everything. Every event push prunes that
+user's events older than the window (pruning at ingest: no cron job,
+no extra service), and the ack reports how many events the mirror
+kept and dropped. `BARK_CLOUD_FREE_TIER_RETENTION_DAYS` overrides the
+window (self-hosters: set it to `0` to keep everything; the operator
+role is always unlimited).
 
 Deleting events from a hash chain would normally break verification,
 so the pruner records a **chain anchor** per device: the hash the
@@ -310,8 +315,11 @@ Two consequences worth knowing:
 
 ## Audio (FLAC, consent-gated)
 
-Audio upload is **opt-in per device** (GDPR): the consent toggle on
-the Devices page, off by default. The flow:
+Audio upload is **opt-in per device** (GDPR) and an **owner-only
+feature** (free tier: the cloud answers `403` with a structured
+`limit_exceeded` naming the limit — the device keeps its recordings
+locally, which is already the default behaviour, so nothing is lost).
+The consent toggle on the Devices page stays off by default. The flow:
 
 1. The device converts its WAV recordings to **FLAC** (lossless,
    roughly half the size) and asks the cloud where to PUT it
@@ -320,7 +328,8 @@ the Devices page, off by default. The flow:
 2. Without consent the cloud answers `403` and the device marks the
    recording done locally — it never retries, so an opted-out device
    does not spam the server.
-3. With consent, the upload goes to whichever storage is configured:
+3. With consent (and the owner role), the upload goes to whichever
+   storage is configured:
 
    * **local disk** (default): files under `<db dir>/audio/`, served
      by the authenticated `/api/audio/<device>/<hash>` route.

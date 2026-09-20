@@ -56,6 +56,8 @@ class TestFreshDatabase:
             "subscriptions",
             "payments",
             "audio_objects",
+            # v11: the waitlist.
+            "waitlist",
         }
         assert expected <= tables
 
@@ -166,6 +168,7 @@ class TestLegacyUpgrade:
             DROP TABLE audio_objects;
             DROP TABLE pdf_meters;
             DROP TABLE commands;
+            DROP TABLE waitlist;
             ALTER TABLE users DROP COLUMN mollie_customer_id;
             ALTER TABLE devices DROP COLUMN location;
             ALTER TABLE users DROP COLUMN matrix_id;
@@ -179,6 +182,7 @@ class TestLegacyUpgrade:
             ALTER TABLE users DROP COLUMN email_digest_hour;
             ALTER TABLE users DROP COLUMN email_digest_tz;
             ALTER TABLE users DROP COLUMN email_digest_minutes;
+            ALTER TABLE users DROP COLUMN role;
             UPDATE schema_info SET value = '1' WHERE key = 'version';
             """
         )
@@ -205,6 +209,14 @@ class TestLegacyUpgrade:
             for row in connection.execute("PRAGMA table_info(users)").fetchall()
         }
         assert "matrix_id" in user_columns
+        # ... and the v10 role column, defaulting to the free tier.
+        assert "role" in user_columns
+        connection.execute(
+            "INSERT INTO users (email, created_at)"
+            " VALUES ('r@x.y', '2025-01-01T00:00:00+00:00')"
+        )
+        role = connection.execute("SELECT role FROM users").fetchone()
+        assert role["role"] == "user"
 
 
 class TestDowngradeRefused:

@@ -35,37 +35,34 @@ export interface Integrity {
 
 export interface Me {
   email: string;
-  tier: "free" | "pro";
-  max_devices: number;
-  history_days: number;
-  pdfs_per_month: number;
-  pdfs_used_this_month: number;
-}
-
-export interface Subscription {
-  provider: string;
-  provider_ref: string;
-  status: string;
-  current_period_end: string;
-}
-
-export interface BillingMe {
-  tier: "free" | "pro";
-  max_devices: number;
-  history_days: number;
-  pdfs_per_month: number;
-  price: { amount: string; currency: string };
-  subscription: Subscription | null;
-  pending: PendingCheckout | null;
+  role: "user" | "owner";
+  /** Days of cloud history visible to this account; null = unlimited. */
+  history_days: number | null;
+  /** Devices this account may pair; null = unlimited. */
+  max_devices: number | null;
+  audio_allowed: boolean;
+  reports_allowed: boolean;
+  /**
+   * Where "join the waitlist" points: the operator's external signup
+   * page when configured (absolute http URL), otherwise this app's
+   * own waitlist page ("/#/waitlist" — a relative SPA route).
+   */
+  waitlist_url: string;
 }
 
 export class ApiError extends Error {
   status: number;
+  /** Structured error code when the server sent one (e.g. limit_exceeded). */
+  code: string | null;
+  /** Which limit was hit, when the code is limit_exceeded. */
+  limit: string | null;
 
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code: string | null = null, limit: string | null = null) {
     super(message);
     this.status = status;
+    this.code = code;
+    this.limit = limit;
     this.name = "ApiError";
   }
 }
@@ -84,6 +81,31 @@ export function storeToken(token: string | null): void {
   }
 }
 
+// The server's error bodies are {"detail": "…"} — or, for free-tier
+// limits, {"detail": {"error": "limit_exceeded", "limit": "…",
+// "message": "…human-friendly waitlist text…"}}. Extract the human
+// message, keep the structured code/limit for callers that want them.
+function apiErrorFrom(status: number, body: unknown): ApiError {
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string") {
+    return new ApiError(status, detail);
+  }
+  if (
+    typeof detail === "object" &&
+    detail !== null &&
+    "error" in detail
+  ) {
+    const structured = detail as { error: string; limit?: string; message?: string };
+    return new ApiError(
+      status,
+      typeof structured.message === "string" ? structured.message : `${status}`,
+      structured.error,
+      typeof structured.limit === "string" ? structured.limit : null,
+    );
+  }
+  return new ApiError(status, `${status}`);
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = storedToken();
   const headers = new Headers(options.headers);
@@ -98,16 +120,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) {
-    let detail = `${response.status}`;
+    let body: unknown = null;
     try {
-      const body = await response.json();
-      if (body.detail !== undefined) {
-        detail = String(body.detail);
-      }
+      body = await response.json();
     } catch {
       // non-JSON error body: keep the status
     }
-    throw new ApiError(response.status, detail);
+    throw apiErrorFrom(response.status, body);
   }
   if (response.status === 204) {
     return undefined as T;
@@ -221,43 +240,21 @@ export const integrity = (deviceIds: DeviceIds): Promise<Integrity> =>
 
 export const me = (): Promise<Me> => request("/api/me");
 
-export const billingMe = (): Promise<BillingMe> => request("/billing/me");
-
-export interface PendingCheckout {
-  payment_ref: string;
-  checkout_url: string;
-  amount: string;
-  currency: string;
-}
-
-export interface CheckoutResponse {
-  checkout_url: string;
-  payment_ref: string;
-  amount: string;
-  currency: string;
-  resumed: boolean;
-}
-
-export const startCheckout = (): Promise<CheckoutResponse> =>
-  request<CheckoutResponse>("/billing/checkout", { method: "POST" });
-
-export const reconcileBilling = (): Promise<ReconcileResponse> =>
-  request<ReconcileResponse>("/billing/reconcile", { method: "POST" });
-
-export interface ReconcileResponse {
-  status: string;
-  checked: number;
-  applied: number;
-  billing: BillingMe;
-  errors: string[];
-}
-
-export const cancelSubscription = (): Promise<{ status: string; tier: string }> =>
-  request("/billing/cancel", { method: "POST" });
+// Join the mailing waitlist — public: no account or session needed,
+// which is the whole point (an email form beats an issue tracker).
+export const waitlistSubscribe = (
+  email: string
+): Promise<{ status: string; message: string }> =>
+  request("/waitlist", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
 
 // Evidence PDFs download as a blob so the Bearer session travels with the
 // request (a plain navigation would carry no header). A non-200 - a 403
-// when the free-tier quota is reached - surfaces as an ApiError to show.
+// limit_exceeded for a free-tier account - surfaces as an ApiError whose
+// message is the human-friendly waitlist text.
 export const downloadEvidencePdf = async (
   url: string,
   filename: string,
@@ -269,18 +266,13 @@ export const downloadEvidencePdf = async (
   }
   const response = await fetch(url, { headers });
   if (!response.ok) {
-    let detail = `${response.status}`;
+    let body: unknown = null;
     try {
-      const body = await response.json();
-      if (body.detail !== undefined) {
-        if (typeof body.detail === "string") {
-          detail = body.detail;
-        }
-      }
+      body = await response.json();
     } catch {
       // non-JSON error body: keep the status
     }
-    throw new ApiError(response.status, detail);
+    throw apiErrorFrom(response.status, body);
   }
   const blob = await response.blob();
   const href = URL.createObjectURL(blob);

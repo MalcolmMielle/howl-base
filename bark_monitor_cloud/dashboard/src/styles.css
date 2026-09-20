@@ -66,6 +66,19 @@ pre code {
   z-index: 10;
 }
 
+.free-tier-banner {
+  padding: 0.5rem 1.25rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  background: var(--orange-soft);
+  border-bottom: 1px solid #eee5dc;
+}
+
+.free-tier-banner a {
+  color: var(--orange);
+  text-decoration: underline;
+}
+
 .brand {
   font-weight: 700;
   font-size: 1.1rem;
@@ -427,11 +440,6 @@ h2 {
 
 .plan li {
   margin-bottom: 0.3rem;
-}
-
-.plan.pro {
-  border-color: var(--orange);
-  box-shadow: 0 0 0 1px var(--orange);
 }
 
 /* Anchor styled like the primary/secondary buttons. */
@@ -958,34 +966,21 @@ button.danger.subtle {
   margin: 2rem auto;
 }
 
-/* Tier badge (2c): plan indicator in the header nav. */
-.badge.tier {
-  background: #eceff4;
-  color: #444;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  font-weight: 600;
-  align-self: center;
+/* The public waitlist page: one column, one email form. */
+.waitlist-page .waitlist-card {
+  max-width: 30rem;
 }
 
-.badge.tier.pro {
-  background: #e6f4ea;
-  color: var(--ok);
+.waitlist-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
 }
 
-/* Billing card (2c): plan summary + upgrade/cancel on Devices. */
-.card.billing {
-  border-left: 4px solid #d0d7de;
+.waitlist-card button {
+  align-self: flex-start;
 }
-
-.card.billing.pro {
-  border-left-color: var(--ok);
-}
-
-.card.billing p {
-  margin: 0.3rem 0;
-}
-
 
 /* Add device popup (2d): modal overlay over the Devices view. */
 .modal-overlay {

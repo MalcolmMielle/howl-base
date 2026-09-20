@@ -13,8 +13,16 @@ class Settings(BaseSettings):
     magic_link_ttl_minutes: int = 30
     device_token_bytes: int = 32
     pairing_code_ttl_minutes: int = 60
-    # 0 disables the free-tier retention pruner (dev default).
-    free_tier_retention_days: int = 0
+    # Free-tier history window on the cloud mirror (days). 0 disables
+    # pruning entirely (self-hosters keep everything); the hosted
+    # free tier ships with the product default, 3 days.
+    free_tier_retention_days: int = 3
+    # Where users land when they hit a free-tier limit: the cloud's
+    # own mailing waitlist by default (public email form at
+    # /#/waitlist, stored in the waitlist table, owner-readable).
+    # Set this to an external signup page (a hosted mailing list) to
+    # use that instead.
+    waitlist_url: str = ""
     # SMTP relay for magic links; empty = print to log (dev).
     smtp_url: str = ""
     smtp_from: str = "bark monitor <noreply@bark-monitor.cloud>"
@@ -22,12 +30,6 @@ class Settings(BaseSettings):
     base_url: str = ""
     # Sent when the app runs behind a reverse proxy (Fly/Railway).
     forwarded_allow_ips: str = ""
-    # Billing: "" = fake provider (no network, dev/tests), "mollie"
-    # for real payments.
-    payment_provider: str = ""
-    mollie_api_key: str = ""
-    pro_price: str = "5.00"
-    pro_currency: str = "EUR"
     # Audio storage: "" = local disk under the DB folder, "r2" for
     # Cloudflare R2 (S3-compatible) behind SigV4 presigned URLs.
     audio_storage: str = ""

@@ -16,18 +16,19 @@ is retired (token rotated, uid freed, fresh pairing code) — see
 its next poll and re-runs its pairing wizard, so a device can be
 moved to a new account or server entirely from the cloud.
 
-Device count is tier-gated: free = 1 device, pro = 10 (402 when the
-limit is hit). Audio consent withdrawal deletes all stored audio for
-the device (GDPR Art. 7 promise from 2b).
+Device count is limit-gated through ``limits.get_limits`` (free tier
+= 1 device; a 403 ``limit_exceeded`` naming the limit when hit).
+Audio consent withdrawal deletes all stored audio for the device
+(GDPR Art. 7 promise from 2b).
 """
 
 import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
-from bark_monitor_cloud import matrix_store, security, tiers
+from bark_monitor_cloud import limits, matrix_store, security
 from bark_monitor_cloud.db import iso, utcnow
 from bark_monitor_cloud.deps import get_current_device, get_current_user, get_db
 
@@ -35,6 +36,11 @@ router = APIRouter(prefix="/devices", tags=["devices"])
 
 
 class DeviceCreate(BaseModel):
+    # No endpoint accepts fields it does not define: a client trying
+    # to smuggle in e.g. ``role`` gets a 422 instead of a silent
+    # ignore (role is operator-only, set directly in the database).
+    model_config = ConfigDict(extra="forbid")
+
     name: str
     # Optional per-device preferences at creation:
     # - location is a free-form place label (e.g. Backyard).
@@ -53,6 +59,8 @@ class DeviceOut(BaseModel):
 
 
 class PairRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     pairing_code: str
     device_uid: str
 
@@ -96,18 +104,12 @@ def create_device(
     user: dict[str, Any] = Depends(get_current_user),
     connection=Depends(get_db),
 ) -> DeviceOut:
-    limits = tiers.user_limits(connection, user)
+    user_limits = limits.get_limits(user)
     count = connection.execute(
         "SELECT COUNT(*) FROM devices WHERE user_id = ?", (user["id"],)
     ).fetchone()[0]
-    if count >= limits.max_devices:
-        raise HTTPException(
-            status_code=402,
-            detail=(
-                f"Your {limits.tier} plan allows {limits.max_devices} device(s). "
-                "Upgrade to pro to add more."
-            ),
-        )
+    if user_limits.max_devices is not None and count >= user_limits.max_devices:
+        raise limits.limit_exceeded(limits.LIMIT_DEVICES)
     device = connection.execute(
         "INSERT INTO devices (user_id, name, device_token, pairing_code,"
         " created_at, location) VALUES (?, ?, ?, ?, ?, ?)",

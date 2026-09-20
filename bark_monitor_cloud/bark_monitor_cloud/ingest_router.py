@@ -20,10 +20,12 @@ must verify. Free-tier retention adds the anchor case: when the
 prefix was pruned (not stored), the same suffix logic applies
 anchored at the retention anchor.
 
-Free-tier retention is enforced after each push: events older than
-the user's window are deleted (device store unaffected — only the
-mirror is limited), with the chain anchor recorded so the retained
-chain keeps verifying.
+Free-tier retention is enforced as part of each push: events older
+than the user's window are deleted (device store unaffected — only
+the mirror is limited), with the chain anchor recorded so the
+retained chain keeps verifying. The ack reports what was kept
+(``accepted``/``duplicate``) and what the retention window dropped
+(``pruned``), so the device-side log can say so.
 
 Audio (FLAC) arrives through two routes:
 - ``POST /ingest/audio-url`` — the device asks where to PUT one
@@ -32,6 +34,11 @@ Audio (FLAC) arrives through two routes:
   ``PUT /ingest/audio/{event_hash}``.
 - ``PUT /ingest/audio/{event_hash}`` — the local-storage upload
   target, device-token authenticated, consent-gated.
+
+Audio upload is also a per-role limit (see limits.py): free-tier
+accounts get a 403 ``limit_exceeded`` on both routes. The device
+keeps its recordings locally either way — that is already the
+default behaviour, so the refusal stays non-fatal.
 """
 
 from typing import Any
@@ -40,7 +47,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from bark_monitor_cloud import chain, retention
+from bark_monitor_cloud import chain, limits, retention
 from bark_monitor_cloud.audio import LocalAudioStorage
 from bark_monitor_cloud.deps import get_current_device, get_db
 
@@ -66,6 +73,9 @@ class PushResponse(BaseModel):
     acked_event_id: int
     accepted: int
     duplicate: int
+    # Events the free-tier retention window dropped from the mirror
+    # during this push (0 for unlimited-history accounts).
+    pruned: int = 0
 
 
 class AudioUploadRequest(BaseModel):
@@ -245,12 +255,15 @@ def push_events(
     # Free-tier retention is enforced at push time (the device store
     # is unaffected; only the mirror is limited). Done after the
     # insert loop: the batch was verified against the pre-prune head,
-    # and pruning only removes the *old* end of the chain.
+    # and pruning only removes the *old* end of the chain. The count
+    # travels back in the ack so the device-side log can say what the
+    # mirror dropped.
+    pruned = 0
     user = connection.execute(
         "SELECT * FROM users WHERE id = ?", (device["user_id"],)
     ).fetchone()
     if user is not None:
-        retention.prune_user(connection, dict(user))
+        pruned = retention.prune_user(connection, dict(user))
 
     # The ack is the *device-local* id of the last event in the batch
     # (the device's own SQLite rowid), not a cloud row id: the device
@@ -263,8 +276,21 @@ def push_events(
         )
     connection.commit()
     return PushResponse(
-        acked_event_id=body.last_device_event_id, accepted=accepted, duplicate=duplicate
+        acked_event_id=body.last_device_event_id,
+        accepted=accepted,
+        duplicate=duplicate,
+        pruned=pruned,
     )
+
+
+def _require_audio_allowed(connection: Any, device: dict[str, Any]) -> None:
+    """Audio storage is an owner-only feature (free tier keeps audio
+    on the device, which is already the default)."""
+    user = connection.execute(
+        "SELECT * FROM users WHERE id = ?", (device["user_id"],)
+    ).fetchone()
+    if user is None or not limits.get_limits(dict(user)).audio_allowed:
+        raise limits.limit_exceeded(limits.LIMIT_AUDIO)
 
 
 def _require_audio_consent(connection: Any, device_id: int) -> None:
@@ -299,6 +325,7 @@ def audio_upload_url(
     never through the app). Local: this app's own upload path, where
     ``PUT /ingest/audio/{event_hash}`` below receives the bytes.
     """
+    _require_audio_allowed(connection, device)
     _require_audio_consent(connection, device["id"])
     _require_known_event(connection, device["id"], body.event_hash)
     storage = request.app.state.audio
@@ -318,6 +345,7 @@ async def upload_audio(
     Device-token authenticated (same as event push), consent-gated;
     the bytes land on disk and a row in ``audio_objects``.
     """
+    _require_audio_allowed(connection, device)
     _require_audio_consent(connection, device["id"])
     _require_known_event(connection, device["id"], event_hash)
 

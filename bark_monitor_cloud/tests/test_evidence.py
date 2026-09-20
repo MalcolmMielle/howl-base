@@ -1,10 +1,10 @@
-"""Evidence PDFs: the endpoint, the meter, and the chain-derived numbers.
+"""Evidence PDFs: the endpoint, the role gate, and the chain-derived numbers.
 
 Covers the ``/api/evidence`` route end to end - auth and ownership checks,
-the per-month PDF meter (free tier stops at its limit, pro goes higher),
-and that every number in a report is derived from the verified events
-(bark seconds per day, the 7-day total, the event count, the chain
-verdict) rather than stored by the app.
+the role gate (free tier is refused with a structured limit error, the
+owner is unbounded), and that every number in a report is derived from
+the verified events (bark seconds per day, the 7-day total, the event
+count, the chain verdict) rather than stored by the app.
 """
 
 import os
@@ -116,10 +116,16 @@ def _push(c: TestClient, token_headers: dict, events: list[dict]) -> None:
     assert resp.status_code == 200, resp.json()
 
 
-def _upgrade_to_pro(c: TestClient, headers: dict) -> None:
-    """Fake checkout + pay: flips the user to the 40-PDF pro tier."""
-    checkout = c.post("/billing/checkout", headers=headers).json()
-    c.post(checkout["checkout_url"])
+def _make_owner(
+    c: TestClient, headers: dict, email: str = "user@example.com"
+) -> None:
+    """The only way to the owner role: the operator, in the database."""
+    connection = sqlite3.connect(os.environ["BARK_CLOUD_DATABASE_PATH"])
+    connection.execute(
+        "UPDATE users SET role = 'owner' WHERE email = ?", (email,)
+    )
+    connection.commit()
+    connection.close()
 
 
 # --------------------------------------------------------------------------- #
@@ -130,6 +136,7 @@ def _upgrade_to_pro(c: TestClient, headers: dict) -> None:
 class TestEvidenceEndpoint:
     def test_report_is_a_valid_pdf(self, client: TestClient) -> None:
         pair = _pair(client)
+        _make_owner(client, pair["headers"])
         token_headers = {"Authorization": f"Bearer {pair['device_token']}"}
         events, activity_hash = _make_events()
         _push(client, token_headers, events)
@@ -197,44 +204,38 @@ class TestEvidenceEndpoint:
 
 
 # --------------------------------------------------------------------------- #
-# Metering
+# Role gating
 # --------------------------------------------------------------------------- #
 
 
-class TestMeter:
-    def test_free_tier_stops_at_its_limit(self, client: TestClient) -> None:
+class TestRoleGate:
+    def test_free_tier_refused_with_limit_error(
+        self, client: TestClient
+    ) -> None:
         pair = _pair(client)
         token_headers = {"Authorization": f"Bearer {pair['device_token']}"}
         events, activity_hash = _make_events()
         _push(client, token_headers, events)
 
-        # Usage starts at zero and the badge on /api/me agrees.
-        assert client.get("/api/me", headers=pair["headers"]).json()[
-            "pdfs_used_this_month"
-        ] == 0
-
-        first = client.get(
+        resp = client.get(
             f"/api/evidence/{pair['device']['id']}/{activity_hash}",
             headers=pair["headers"],
         )
-        assert first.status_code == 200
+        assert resp.status_code == 403
+        detail = resp.json()["detail"]
+        assert detail["error"] == "limit_exceeded"
+        assert detail["limit"] == "reports"
+        # Human-friendly, waitlist door included.
+        assert "Join the waitlist" in detail["message"]
 
-        # Free tier allows one evidence PDF per month.
-        second = client.get(
-            f"/api/evidence/{pair['device']['id']}/{activity_hash}",
-            headers=pair["headers"],
-        )
-        assert second.status_code == 403
-
-    def test_pro_tier_much_higher_limit(self, client: TestClient) -> None:
+    def test_owner_unbounded(self, client: TestClient) -> None:
         pair = _pair(client)
         token_headers = {"Authorization": f"Bearer {pair['device_token']}"}
         events, activity_hash = _make_events()
         _push(client, token_headers, events)
 
-        _upgrade_to_pro(client, pair["headers"])
+        _make_owner(client, pair["headers"])
 
-        used = 0
         for _ in range(3):
             resp = client.get(
                 f"/api/evidence/{pair['device']['id']}/{activity_hash}",
@@ -242,34 +243,6 @@ class TestMeter:
             )
             assert resp.status_code == 200
             assert resp.content.startswith(b"%PDF")
-            used += 1
-
-        assert client.get("/api/me", headers=pair["headers"]).json()[
-            "pdfs_used_this_month"
-        ] == used
-
-    def test_meter_is_per_user(self, client: TestClient) -> None:
-        a_pair = _pair(client, "a@example.com")
-        b_pair = _pair(client, "b@example.com")
-        a_token = {"Authorization": f"Bearer {a_pair['device_token']}"}
-        b_token = {"Authorization": f"Bearer {b_pair['device_token']}"}
-
-        events_a, hash_a = _make_events()
-        _push(client, a_token, events_a)
-
-        # A consumes its one free PDF...
-        assert client.get(
-            f"/api/evidence/{a_pair['device']['id']}/{hash_a}",
-            headers=a_pair["headers"],
-        ).status_code == 200
-
-        # ...B still has its own allowance on its own device.
-        events_b, hash_b = _make_events()
-        _push(client, b_token, events_b)
-        assert client.get(
-            f"/api/evidence/{b_pair['device']['id']}/{hash_b}",
-            headers=b_pair["headers"],
-        ).status_code == 200
 
 
 # --------------------------------------------------------------------------- #

@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { me as fetchMe, listDevices, storedToken, type DeviceOut, type Me } from "./api";
 import { Landing } from "./landing";
 import { Verify } from "./verify";
+import { Waitlist } from "./waitlist";
 import { Today } from "./today";
 import { History } from "./history";
 import { Devices } from "./devices";
 import { Notifications } from "./notifications";
-import { Billing } from "./billing";
 import { currentView, navigate, Shell, useAuth, type View } from "./shell";
 
 function tokenFromHash(): string | null {
@@ -52,9 +52,9 @@ function Dashboard(): ReactNode {
     // on the token presence only.
   }, [auth.signedIn, view]);
 
-  // Tier (pro/free) badge: reflect the account's current plan. The
-  // effect re-runs on sign-in or view change, e.g. returning from the
-  // checkout flow, so the badge updates without a full reload.
+  // Account (role + limits): feeds the free-tier banner in the shell.
+  // The effect re-runs on sign-in or view change so the banner stays
+  // in sync without a full reload.
   useEffect(() => {
     if (!auth.signedIn || view === "verify" || view === "landing") {
       return;
@@ -71,14 +71,6 @@ function Dashboard(): ReactNode {
       alive = false;
     };
   }, [auth.signedIn, view]);
-
-  // Re-read the tier on demand (after a cancel or upgrade) instead of
-  // waiting for the next view change.
-  const refreshTier = useCallback((): void => {
-    fetchMe()
-      .then((body: Me): void => setMe(body))
-      .catch(() => undefined);
-  }, []);
 
   const refreshDevices = (): void => {
     listDevices()
@@ -97,6 +89,10 @@ function Dashboard(): ReactNode {
       // Whether or not a session exists, an explicit verify hash wins:
       // the token is single-use and belongs to this visit.
       return <Verify token={tokenFromHash()} onVerified={auth.onVerified} />;
+    }
+    if (view === "waitlist") {
+      // Public: joining the mailing list must not need an account.
+      return <Waitlist />;
     }
     if (!auth.signedIn) {
       return <Landing />;
@@ -130,8 +126,6 @@ function Dashboard(): ReactNode {
             onDevicesChanged={refreshDevices}
           />
         );
-      case "billing":
-        return <Billing onRefreshTier={refreshTier} />;
       default:
         return (
           <Today

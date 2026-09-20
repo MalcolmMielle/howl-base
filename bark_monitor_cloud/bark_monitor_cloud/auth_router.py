@@ -6,7 +6,7 @@ GET /auth/verify?token=... consumes it and returns a session JWT.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr
 
 from bark_monitor_cloud import security
 from bark_monitor_cloud.config import get_settings
@@ -18,6 +18,11 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 class MagicLinkRequest(BaseModel):
+    # Only the fields the endpoint defines are accepted: smuggling
+    # e.g. ``role`` into a body is a 422, never a silent ignore
+    # (role is operator-only, set directly in the database).
+    model_config = ConfigDict(extra="forbid")
+
     email: EmailStr
 
 

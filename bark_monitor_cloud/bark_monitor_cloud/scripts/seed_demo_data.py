@@ -171,6 +171,16 @@ def main() -> None:
     auth = {"Authorization": f"Bearer {session['token']}"}
     print("1. signed in via the real magic-link flow")
 
+    # The demo seeds three weeks of history; free-tier retention would
+    # prune the mirror to 3 days on the first push. The demo account is
+    # therefore the owner — the role set directly in the database,
+    # which is the only way it can ever change.
+    connection = sqlite3.connect(args.db)
+    connection.execute("UPDATE users SET role = 'owner' WHERE email = ?", (args.email,))
+    connection.commit()
+    connection.close()
+    print("   account is the owner (unlimited history)")
+
     # 2. Fresh start: delete any existing devices (cascades to events).
     status, devices = call(base, "GET", "/devices", headers=auth)
     if status != 200:

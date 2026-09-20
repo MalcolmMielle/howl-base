@@ -2,7 +2,7 @@
 
 Covers: free users' events pruned to the window, the retained chain
 verifies from the anchor (anchored_verify_chain), day totals reflect
-only retained events, pro users keep 10 years, re-pushing a full
+only retained events, the owner keeps everything, re-pushing a full
 chain after prune succeeds (suffix verification), and the settings
 kill-switch (free_tier_retention_days=0 disables).
 """
@@ -138,16 +138,16 @@ class TestRetentionPrune:
         ).json()
         assert len(days) == 7
 
-    def test_pro_user_keeps_history(
-        self, client: TestClient
-    ) -> None:
-        """Pro = 10 years: nothing pruned inside 30 days of data."""
+    def test_owner_keeps_history(self, client: TestClient) -> None:
+        """Owner = unlimited: nothing pruned inside 30 days of data."""
         pair = _pair(client)
-        # Upgrade via the fake provider.
-        checkout = client.post(
-            "/billing/checkout", headers=pair["headers"]
-        ).json()
-        client.post(checkout["checkout_url"])
+        # The operator role is set directly in the database.
+        connection = sqlite3.connect(os.environ["BARK_CLOUD_DATABASE_PATH"])
+        connection.execute(
+            "UPDATE users SET role = 'owner' WHERE email = 'user@example.com'"
+        )
+        connection.commit()
+        connection.close()
 
         _push(client, pair, _chain_events(30, 29))
         connection = sqlite3.connect(os.environ["BARK_CLOUD_DATABASE_PATH"])
@@ -289,10 +289,10 @@ class TestPruneUnit:
         # Second prune is a no-op.
         assert prune_device_events(connection, device_id, cutoff) == 0
 
-    def test_prune_user_uses_tier_window(
+    def test_prune_user_uses_role_window(
         self, tmp_path: Path
     ) -> None:
-        """prune_user derives the cutoff from the user's tier."""
+        """prune_user derives the cutoff from the user's role."""
         os.environ["BARK_CLOUD_SECRET_KEY"] = "test-secret"
         os.environ["BARK_CLOUD_FREE_TIER_RETENTION_DAYS"] = "7"
         os.environ["BARK_CLOUD_DATABASE_PATH"] = str(tmp_path / "test.db")
