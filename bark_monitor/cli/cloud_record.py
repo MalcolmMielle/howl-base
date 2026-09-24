@@ -10,8 +10,9 @@ Zero-setup by design: a missing config file is created with default
 folders (``load_or_bootstrap_parameters``), and when no pairing is
 found the pairing wizard runs *inside this process*
 (``cloud_pair_gui.run_wizard``). Under the snap daemon or docker the
-recorder is a service, so pairing is a URL in the logs — not a second
-command the user has to launch.
+recorder is a service, so pairing is a URL in the logs and in
+``pairing-url.txt`` next to the config (no admin password to read)
+— not a second command the user has to launch.
 
 The wizard also runs again mid-flight: when the dashboard resets the
 pairing (``unpair_device`` server-side), the command poller's next
@@ -26,7 +27,7 @@ from pathlib import Path
 
 from bark_monitor import logger
 from bark_monitor.cli.build_sync import build_sync_service
-from bark_monitor.cli.cloud_pair_gui import run_wizard
+from bark_monitor.cli.cloud_pair_gui import WIZARD_LAN_PORT, run_wizard
 from bark_monitor.cli.get_param import (
     Parameters,
     load_or_bootstrap_parameters,
@@ -40,7 +41,12 @@ def _pair_if_needed(parameters: Parameters, config_path: Path) -> Parameters:
 
     Wizard visibility: a desktop session gets localhost plus an opened
     browser; anything without one (snap daemon, docker, SSH) binds all
-    interfaces and prints the URL for the logs instead.
+    interfaces on a fixed port — ``http://<device>:8899`` from any
+    browser on the network, no secret path: the one-time pairing code
+    is the secret (predictability is the point on a headless Pi). The
+    URL also lands in ``pairing-url.txt`` next to the config file — a
+    plain ``cat`` of it needs no admin password, while reading a snap
+    service's journal (``snap logs``) can.
     ``BARK_MONITOR_PAIR_HOST`` overrides the bind address — docker
     needs it to expose the wizard on a published port, and then
     ``BARK_MONITOR_PAIR_PORT`` pins that port (0 keeps the automatic
@@ -56,7 +62,7 @@ def _pair_if_needed(parameters: Parameters, config_path: Path) -> Parameters:
     elif os.environ.get("DISPLAY"):
         host, port, open_browser = "127.0.0.1", 0, True
     else:
-        host, port, open_browser = "0.0.0.0", 0, False
+        host, port, open_browser = "0.0.0.0", WIZARD_LAN_PORT, False
     logger.info("No cloud pairing found: starting the pairing wizard.")
     paired = run_wizard(
         config_path,
@@ -64,6 +70,7 @@ def _pair_if_needed(parameters: Parameters, config_path: Path) -> Parameters:
         port=port,
         open_browser=open_browser,
         success_note="Recording starts now; you can close this page.",
+        url_file=config_path.parent / "pairing-url.txt",
     )
     if not paired:
         raise RuntimeError(

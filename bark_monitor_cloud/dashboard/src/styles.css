@@ -861,6 +861,19 @@ button.danger.subtle {
   margin-top: 0.75rem;
 }
 
+.pair-ways {
+  padding-left: 1.25rem;
+  margin: 0.5rem 0;
+}
+
+.pair-ways li {
+  margin-bottom: 0.5rem;
+}
+
+.pair-ways li:last-child {
+  margin-bottom: 0;
+}
+
 .headless-pair summary {
   cursor: pointer;
   color: #6e6a60;

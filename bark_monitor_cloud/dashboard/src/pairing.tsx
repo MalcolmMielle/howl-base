@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 // Shared pairing copy: the Devices view and the onboarding checklist
 // must show byte-identical instructions, so both render PairInstructions.
 
-// The headless/SSH command: --config-file and --server-url are required
-// flags (tyro kw_only), the pairing code is one-time.
+// The last-resort SSH command (no browser can reach the device):
+// --config-file and --server-url are required flags (tyro kw_only),
+// the pairing code is one-time.
 export function pairCommand(code: string): string {
   return [
     "bark-monitor-cloud-pair \\",
@@ -51,12 +52,22 @@ function CopyButton({
 export function PairInstructions({ code }: { code: string }): ReactNode {
   return (
     <>
-      <p>
-        On the device, open the pairing wizard — run{" "}
-        <code>bark-monitor-cloud-pair-gui</code> (or pick{" "}
-        <em>Bark Monitor — Pair with cloud</em> in the applications
-        menu) — and paste this:
-      </p>
+      <p>Open the pairing wizard on the device — the way in depends on where the monitor runs:</p>
+      <ul className="pair-ways">
+        <li>
+          <strong>Desktop:</strong> pick <em>Bark Monitor — Pair with
+          cloud</em> in the applications menu (or run{" "}
+          <code>bark-monitor-cloud-pair-gui</code>).
+        </li>
+        <li>
+          <strong>Headless (a Pi):</strong> from any device on the same
+          network — your phone, your laptop — open{" "}
+          <code>http://&lt;device&gt;:8899</code> in a browser, e.g.{" "}
+          <code>http://raspberrypi.local:8899</code>. No terminal on the
+          device needed.
+        </li>
+      </ul>
+      <p>Then paste this into the wizard:</p>
       <div className="pair-actions">
         <code className="pairing-code">{pairLink(code)}</code>
         <CopyButton text={pairLink(code)} label="Copy pairing link" />
@@ -68,7 +79,7 @@ export function PairInstructions({ code }: { code: string }): ReactNode {
         minutes.
       </p>
       <details className="headless-pair">
-        <summary>Headless device (SSH)?</summary>
+        <summary>Cannot reach that address (SSH only)?</summary>
         <p>Run this on the device instead:</p>
         <pre className="pair-command">
           <code>{pairCommand(code)}</code>

@@ -1,5 +1,6 @@
 """_pair_if_needed — the auto-pairing step of bark-monitor-cloud-record."""
 
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -78,6 +79,28 @@ class TestPairIfNeeded(unittest.TestCase):
             ):
                 with self.assertRaises(RuntimeError):
                     _pair_if_needed(parameters, folder / "parameters.json")
+
+    def test_headless_wizard_binds_the_fixed_lan_port(self) -> None:
+        """The headless service wizard must live on the predictable
+        address: 0.0.0.0, the fixed port, and the URL file next to
+        the config (run_wizard drops the secret path itself)."""
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            config_path = folder / "parameters.json"
+            self._unpaired(folder).save(config_path)
+            with patch.dict(os.environ):
+                os.environ.pop("BARK_MONITOR_PAIR_HOST", None)
+                os.environ.pop("BARK_MONITOR_PAIR_PORT", None)
+                os.environ.pop("DISPLAY", None)
+                with patch.object(
+                    cloud_record, "run_wizard", return_value=False
+                ) as wizard:
+                    with self.assertRaises(RuntimeError):
+                        _pair_if_needed(Parameters.read(config_path), config_path)
+            kwargs = wizard.call_args.kwargs
+            self.assertEqual(kwargs["host"], "0.0.0.0")
+            self.assertEqual(kwargs["port"], cloud_record.WIZARD_LAN_PORT)
+            self.assertEqual(kwargs["url_file"], folder / "pairing-url.txt")
 
 
 class TestClearDeviceToken(unittest.TestCase):

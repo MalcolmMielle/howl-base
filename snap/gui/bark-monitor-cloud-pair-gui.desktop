@@ -2,6 +2,7 @@
 Name=Bark Monitor — Pair with cloud
 Comment=Link this device to your bark_monitor cloud dashboard
 Exec=bark-monitor-cloud-pair-gui
+Icon=${SNAP}/meta/gui/bark-monitor-cloud-pair-gui.png
 Terminal=false
 Type=Application
 Categories=Utility;

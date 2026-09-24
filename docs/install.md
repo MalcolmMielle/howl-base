@@ -44,15 +44,32 @@ bark-monitor.bark-monitor-cloud-record  # record to the hosted cloud (service)
 `bark-monitor-cloud-record` installs as an always-on service: it
 starts with `snap install`, comes back after a reboot, and needs no
 config file — one is created with default folders on first start.
-Until the device is paired, the service runs the
-[pairing wizard](cloud.md#pairing-a-device) and logs its URL:
 
-```bash
-snap logs bark-monitor.bark-monitor-cloud-record
+**On a desktop, no terminal is needed at all:** the applications menu
+has a *Bark Monitor — Pair with cloud* entry. Click it and the
+pairing wizard opens in your browser (once paired, the same entry
+opens your cloud dashboard).
+
+**Headless (a Pi without a screen):** the service runs the wizard on
+a fixed port. From any device on the same network — your phone,
+your laptop — open the Pi's address, e.g.
+
+```text
+http://raspberrypi.local:8899      # or the Pi's IP: http://192.168.1.42:8899
 ```
 
-Open the URL in a browser, paste the pairing code from the dashboard,
-and recording starts by itself. Stop and start it like any snap
+and paste the pairing code from the dashboard; recording starts by
+itself. Until the device is paired, the wizard also writes its exact
+URL to a plain file next to the config — no admin password needed:
+
+```bash
+cat /var/snap/bark-monitor/current/pairing-url.txt
+```
+
+The same URL is in the service logs
+(`snap logs bark-monitor.bark-monitor-cloud-record`), but on some
+systems that command asks for an admin password. The file disappears
+once the device is paired. Stop and start it like any snap
 service:
 
 ```bash

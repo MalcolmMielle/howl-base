@@ -35,10 +35,21 @@ recommended:
 1. On the dashboard, create a device. You get a pairing link (and the
    8-character code inside it).
 2. On the device, open the pairing wizard:
-   * **Snap**: nothing to launch — the `bark-monitor-cloud-record`
-     service starts at install and, until paired, *is* the wizard. Its
-     URL is one command away:
-     `snap logs bark-monitor.bark-monitor-cloud-record`.
+   * **Snap on a desktop**: click *Bark Monitor — Pair with cloud*
+     in the applications menu — the wizard opens in the browser, no
+     terminal involved.
+   * **Snap, headless (a Pi)**: the wizard runs on a fixed port —
+     from any device on the same network open the Pi's address,
+     e.g. `http://raspberrypi.local:8899` (or its IP), and paste the
+     code. No SSH needed.
+   * **Snap, headless, address unknown**: the exact URL (also when
+     the port had to fall back to a random one) is in a plain file
+     next to the config, readable without an admin password (the
+     file is removed once paired):
+     `cat /var/snap/bark-monitor/current/pairing-url.txt`. The same
+     URL is in the service logs
+     (`snap logs bark-monitor.bark-monitor-cloud-record`), but on
+     some systems that command asks for an admin password.
    * **Docker** ([compose](docker.md)): same idea — the container
      prints the wizard URL in `docker compose logs`.
    * **Pip / desktop**: run `bark-monitor-cloud-record`, or
@@ -81,8 +92,9 @@ A paired device can be re-paired without touching it — including
 headless recorders running under the snap service or docker. On the
 dashboard, open the device and click **Reset pairing…**: its token
 stops working immediately, and the recorder notices on its next poll,
-stops recording, and starts the pairing wizard again (its URL lands in
-the service logs, exactly like at install time). Paste the new pairing
+stops recording, and starts the pairing wizard again (its URL lands
+in the same places as at install time — `pairing-url.txt` next to
+the config and the service logs). Paste the new pairing
 code — from the same account or from a different account or server
 entirely — and recording resumes there. The device's local history
 stays on the machine; only new events go to the newly paired cloud.

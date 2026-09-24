@@ -91,14 +91,15 @@ docker compose -f docker/compose.yaml up -d
 ```
 
 On first start the container has no pairing yet, so the recorder
-starts the [pairing wizard](cloud.md#pairing-a-device) on port 8753
-and prints its URL in the logs:
+starts the [pairing wizard](cloud.md#pairing-a-device) on the fixed
+port 8753 — open it directly in the laptop browser:
 
-```bash
-docker compose -f docker/compose.yaml logs
+```text
+http://localhost:8753
 ```
 
-Open that URL in the laptop browser, paste the pairing code from the
+(need the exact URL for some reason? `docker compose -f
+docker/compose.yaml logs` prints it). Paste the pairing code from the
 dashboard, and recording starts — `restart: unless-stopped` brings it
 back after reboots and Docker Desktop restarts. Nothing to write by
 hand: the config file is created on first run and everything (config,

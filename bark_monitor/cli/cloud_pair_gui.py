@@ -9,26 +9,40 @@ would write it (both share ``pair_and_save``).
 
 Stdlib only — ``http.server`` bound to localhost by default, served
 under a one-time random URL path (like a Jupyter token) so nothing
-else on the machine can drive the pairing. On success the wizard
-serves a confirmation page and exits.
+else on the machine can drive the pairing. Network-bound wizards
+(headless service mode) serve a plain ``/`` on a fixed port instead:
+the address must be predictable and the one-time pairing code is the
+secret. On success the wizard serves a confirmation page and exits.
 
 Besides the standalone command, the recorder itself starts the wizard
 in-process when it finds no pairing (see
 ``bark_monitor.cli.cloud_record``): under the snap daemon or docker
-the wizard is the setup UI — its URL lands in the logs, the user
+the wizard is the setup UI — its URL lands in the logs and in a
+plain ``pairing-url.txt`` next to the config (readable without the
+admin password a snap service's journal can demand), the user
 opens it from any browser on the network, and recording starts as
 soon as the pair succeeds.
 
-Headless machines (a Pi over SSH): pass ``--host`` to expose the
-wizard on the network, or keep localhost and reach it through an SSH
-tunnel — the URL is printed to the terminal either way.
+Under the snap, the wizard even has an applications-menu entry
+(*Bark Monitor — Pair with cloud*): launched from the menu, the
+command reads the service's state and opens the wizard — or the
+dashboard, once paired — in the system browser, so a non-technical
+user never touches a terminal (``_open_service_wizard_or_dashboard``).
+
+Headless machines (a Pi): the service wizard binds the network on a
+fixed port — ``http://<pi>:8899`` from any browser on the same
+network, no SSH involved. The exact URL is printed to the terminal
+either way (``--host`` exposes a standalone run the same way).
 """
 
+import os
 import secrets
 import socket
 import threading
+import time
 import webbrowser
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -39,6 +53,7 @@ import tyro
 
 from bark_monitor import logger
 from bark_monitor.cli.cloud_pair import pair_and_save
+from bark_monitor.cli.get_param import Parameters
 
 STYLE = """
 body { font-family: system-ui, sans-serif; background: #f6f5ee;
@@ -165,9 +180,12 @@ def parse_pairing_input(
 class _WizardState:
     """Mutable state shared by the handler threads."""
 
-    def __init__(self, config_path: Path) -> None:
+    def __init__(self, config_path: Path, token: str | None = None) -> None:
         self.config_path = config_path
-        self.token = secrets.token_urlsafe(16)
+        # One-time random URL path (like a Jupyter token) unless the
+        # wizard is exposed on the network, where a predictable path
+        # is the point (run_wizard decides).
+        self.token = token if token is not None else secrets.token_urlsafe(16)
         self.server: ThreadingHTTPServer | None = None
         # Flipped when a pair succeeds: run_wizard reports it to its caller.
         self.paired = False
@@ -178,6 +196,12 @@ class _WizardState:
             " <code>bark-monitor-cloud-record</code> and events will"
             " mirror to the dashboard. You can close this page."
         )
+
+    @property
+    def base_path(self) -> str:
+        """Wizard root: ``/<token>`` with a secret path, ``/`` on the
+        network (where the pairing code is the secret, not the path)."""
+        return f"/{self.token}" if self.token else ""
 
 
 def make_handler(state: _WizardState) -> type[BaseHTTPRequestHandler]:
@@ -190,13 +214,14 @@ def make_handler(state: _WizardState) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(body)
 
         def _is_wizard_path(self, suffix: str = "") -> bool:
-            return self.path == f"/{state.token}{suffix}" or self.path == (
-                f"/{state.token}{suffix}/"
+            base = state.base_path
+            return self.path == f"{base}{suffix}" or self.path == (
+                f"{base}{suffix}/"
             )
 
         def do_GET(self) -> None:  # noqa: N802 (http.server API)
             if self._is_wizard_path():
-                self._send(form_page(f"/{state.token}/pair"))
+                self._send(form_page(f"{state.base_path}/pair"))
             else:
                 self._send(_page("<h1>Not found</h1>"), status=404)
 
@@ -212,6 +237,9 @@ def make_handler(state: _WizardState) -> type[BaseHTTPRequestHandler]:
                 pair_and_save(state.config_path, server_url, code)
             except Exception as error:  # noqa: BLE001 (shown to the user)
                 logger.warning(f"cloud pairing failed: {error}")
+                # Throttle: on a network-reachable wizard the one-time
+                # code is the only secret — keep brute force hopeless.
+                time.sleep(1)
                 self._send(
                     on_error(
                         f"Pairing failed: {error}. Check the code and try"
@@ -233,7 +261,8 @@ def make_handler(state: _WizardState) -> type[BaseHTTPRequestHandler]:
                 return
             length = int(self.headers.get("Content-Length", "0"))
             fields = parse_qs(self.rfile.read(length).decode("utf-8"))
-            action = f"/{state.token}/pair"
+            action = f"{state.base_path}/pair"
+            back = f"{state.base_path}/"
 
             # Step 2 submission: a bare code carried in a hidden
             # field, now paired with the server URL the user entered.
@@ -245,7 +274,7 @@ def make_handler(state: _WizardState) -> type[BaseHTTPRequestHandler]:
                         server_page(
                             action,
                             code,
-                            f"/{state.token}/",
+                            back,
                             "Enter the cloud server URL.",
                         )
                     )
@@ -253,7 +282,7 @@ def make_handler(state: _WizardState) -> type[BaseHTTPRequestHandler]:
                 self._pair(
                     server_url.rstrip("/"),
                     code,
-                    lambda error: server_page(action, code, f"/{state.token}/", error),
+                    lambda error: server_page(action, code, back, error),
                 )
                 return
 
@@ -284,7 +313,7 @@ def make_handler(state: _WizardState) -> type[BaseHTTPRequestHandler]:
                 return
             # A bare code: move on to the server step, which also
             # shows it back for a sanity check.
-            self._send(server_page(action, pairing.strip(), f"/{state.token}/"))
+            self._send(server_page(action, pairing.strip(), back))
 
         def log_message(self, format: str, *args: object) -> None:
             # Quieter terminals: pairing is a one-shot interaction.
@@ -299,7 +328,9 @@ class WizardParameters:
     """Config file the device token is written to."""
     host: str = "127.0.0.1"
     """Bind the wizard to this host; anything but localhost is reachable
-    from the network — fine on a home LAN, avoid on shared networks."""
+    from the network — fine on a home LAN, avoid on shared networks.
+    A non-local bind also drops the secret path: the wizard serves a
+    plain `/` and the one-time pairing code is the secret."""
     port: int = 0
     """0 picks a free port automatically."""
     no_browser: bool = False
@@ -321,6 +352,14 @@ def _lan_ip() -> str | None:
         return None
 
 
+WIZARD_LAN_PORT = 8899
+"""The fixed port the network-facing wizard binds in service mode, so
+a headless device has a predictable address — ``http://<device>:8899``
+from any browser on the network. If the port is taken a random one is
+used; the actual URL still lands in the logs and in
+``pairing-url.txt``."""
+
+
 def run_wizard(
     config_path: Path,
     *,
@@ -328,6 +367,8 @@ def run_wizard(
     port: int = 0,
     open_browser: bool = True,
     success_note: str | None = None,
+    url_file: Path | None = None,
+    secret_path: bool | None = None,
 ) -> bool:
     """Serve the wizard until pairing succeeds, or the user gives up.
 
@@ -339,23 +380,56 @@ def run_wizard(
     With ``host="0.0.0.0"`` the URL is printed for localhost and for
     the machine's LAN address — on a headless box that line in the
     logs is the user's entry point.
+
+    ``url_file`` mirrors the URL(s) into a plain file for unprivileged
+    readers: reading a snap service's journal can ask for an admin
+    password (polkit), a file next to the config never does. The
+    file is removed when the wizard exits, paired or not.
+
+    ``secret_path`` picks the URL shape: a one-time random path (like
+    a Jupyter token, the default on localhost) or a plain ``/``. On
+    a network-bound wizard (the headless service) ``/`` is the point:
+    the address must be guessable — ``http://pi:8899`` — and the
+    one-time pairing code is the secret. ``None`` decides by host.
+    A busy ``port`` falls back to a random one.
     """
-    state = _WizardState(Path(config_path))
+    if secret_path is None:
+        secret_path = host in ("127.0.0.1", "localhost", "::1")
+    state = _WizardState(
+        Path(config_path), token=secrets.token_urlsafe(16) if secret_path else ""
+    )
     if success_note is not None:
         state.success_note = success_note
-    httpd = ThreadingHTTPServer((host, port), make_handler(state))
+    try:
+        httpd = ThreadingHTTPServer((host, port), make_handler(state))
+    except OSError:
+        if port == 0:
+            raise
+        logger.warning(
+            f"port {port} is taken — the wizard uses a random one"
+            " (its address lands in the logs and pairing-url.txt)"
+        )
+        httpd = ThreadingHTTPServer((host, 0), make_handler(state))
     state.server = httpd
     display_host = "127.0.0.1" if host in ("localhost", "0.0.0.0", "::") else host
-    urls = [f"http://{display_host}:{httpd.server_port}/{state.token}/"]
+    path = f"/{state.token}/" if state.token else "/"
+    urls = [f"http://{display_host}:{httpd.server_port}{path}"]
     if host in ("0.0.0.0", "::"):
         lan = _lan_ip()
         if lan is not None:
-            urls.append(f"http://{lan}:{httpd.server_port}/{state.token}/")
+            urls.append(f"http://{lan}:{httpd.server_port}{path}")
     # The logger has no handler configured on the device: the URL is
     # the wizard's lifeline, print it unconditionally (flushed: a
     # piped/redirected stdout is block-buffered otherwise).
     for url in urls:
         print(f"Pairing wizard: {url}", flush=True)
+    if url_file is not None:
+        try:
+            url_file.write_text("".join(f"{url}\n" for url in urls))
+        except OSError as error:
+            logger.warning(
+                f"could not write the wizard URL to {url_file}: {error}"
+            )
     if open_browser:
         webbrowser.open(urls[0])
     try:
@@ -364,10 +438,79 @@ def run_wizard(
         pass
     finally:
         httpd.server_close()
+        if url_file is not None:
+            with suppress(OSError):
+                url_file.unlink(missing_ok=True)
     return state.paired
 
 
+SERVICE_WAIT_SECONDS = 15.0
+"""How long the snap menu launcher waits for the recorder service to
+report a wizard or a pairing (a click can race the service start)."""
+
+
+def _open(url: str) -> None:
+    """Hand a URL to the system browser; fall back to printing it."""
+    if not webbrowser.open(url):
+        print(url, flush=True)
+
+
+def _snap_service_state() -> tuple[Path, Path] | None:
+    """Wizard-URL file and config of the always-on recorder service.
+
+    All apps of a snap share the same ``$SNAP_DATA`` (same revision),
+    so a menu-launched command can read what the service wrote — no
+    privileges and no terminal involved.
+    """
+    data = os.environ.get("SNAP_DATA")
+    if not data:
+        return None
+    base = Path(data)
+    return base / "pairing-url.txt", base / "parameters.json"
+
+
+def _open_service_wizard_or_dashboard(url_file: Path, config: Path) -> None:
+    """Snap menu flow: hand the user's browser the service's wizard.
+
+    The always-on ``bark-monitor-cloud-record`` service is either
+    waiting in its pairing wizard (URL in ``url_file``) or already
+    paired (a device token in the service config — then open its
+    dashboard instead). Never a second wizard: the service's one is
+    the entry point that lets recording start by itself, and a
+    menu-launched process has no config file in its CWD anyway.
+    """
+    deadline = time.monotonic() + SERVICE_WAIT_SECONDS
+    while time.monotonic() < deadline:
+        if url_file.exists():
+            urls = url_file.read_text().split()
+            if urls:
+                _open(urls[0])
+                return
+        try:
+            saved = Parameters.read(config)
+        except Exception:  # noqa: BLE001 (no config yet: service is young)
+            saved = None
+        if saved is not None:
+            cloud = saved.cloud_parameters
+            if cloud is not None and cloud.device_token is not None:
+                if cloud.server_url:
+                    _open(cloud.server_url)
+                return
+        time.sleep(0.25)
+    logger.error(
+        "The bark-monitor-cloud-record service reports neither a"
+        " pairing wizard nor a pairing — is it running? Check with"
+        " `snap services bark-monitor`."
+    )
+
+
 def main() -> None:
+    # Launched from the applications menu (snap): reuse the always-on
+    # service's state instead of pairing over a CWD config.
+    service = _snap_service_state()
+    if service is not None:
+        _open_service_wizard_or_dashboard(*service)
+        return
     parameters = tyro.cli(WizardParameters)
     if not parameters.config_file.exists():
         logger.error(

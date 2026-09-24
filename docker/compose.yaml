@@ -3,8 +3,8 @@
 # PulseAudio setup (docker cannot hand a microphone to a container).
 #
 # First start: the container has no pairing yet, so the recorder runs
-# the pairing wizard on port 8753 and prints its URL in
-# `docker compose logs`. Open it from the laptop browser, paste the
+# the pairing wizard on the fixed port 8753 (published on localhost) —
+# open http://localhost:8753 from the laptop browser, paste the
 # code from the dashboard, and recording starts — the restart policy
 # brings it back after reboots and Docker Desktop restarts.
 services:
@@ -13,8 +13,9 @@ services:
     restart: unless-stopped
     command: bark-monitor-cloud-record --config-file /config/parameters.json
     environment:
-      # expose the pairing wizard on the published port; the URL path
-      # is a one-time random token, so nothing else can drive the pair
+      # expose the pairing wizard on the published port; its path is
+      # predictable (http://localhost:8753/) and the one-time pairing
+      # code is the secret — wrong codes are throttled
       BARK_MONITOR_PAIR_HOST: 0.0.0.0
       BARK_MONITOR_PAIR_PORT: "8753"
     ports:

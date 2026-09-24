@@ -1,3 +1,4 @@
+import os
 import socket
 import threading
 import time
@@ -15,7 +16,7 @@ from bark_monitor import bark_cloud_sync
 from bark_monitor.cli import cloud_pair, cloud_pair_gui
 from bark_monitor.cli.cloud_pair import pair_and_save, stable_device_uid
 from bark_monitor.cli.cloud_pair_gui import parse_pairing_input, run_wizard
-from bark_monitor.cli.get_param import Parameters
+from bark_monitor.cli.get_param import CloudParameters, Parameters
 
 
 def _write_config(folder: Path) -> Path:
@@ -95,16 +96,20 @@ class TestPairAndSave(unittest.TestCase):
 class TestWizardHttp(unittest.TestCase):
     """The wizard server end-to-end: form, 404s, pairing, shutdown."""
 
+    TOKEN: str | None = None  # random secret path; "" in the LAN mode
+
     def setUp(self) -> None:
         self._tmp = TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.config_path = _write_config(Path(self._tmp.name))
-        self.state = cloud_pair_gui._WizardState(self.config_path)
+        self.state = cloud_pair_gui._WizardState(self.config_path, token=self.TOKEN)
         self.httpd = cloud_pair_gui.ThreadingHTTPServer(
             ("127.0.0.1", 0), cloud_pair_gui.make_handler(self.state)
         )
         self.state.server = self.httpd
-        self.url = f"http://127.0.0.1:{self.httpd.server_port}/{self.state.token}/"
+        self.url = (
+            f"http://127.0.0.1:{self.httpd.server_port}{self.state.base_path}/"
+        )
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.thread.start()
         self.addCleanup(self.httpd.server_close)
@@ -233,6 +238,14 @@ class TestWizardHttp(unittest.TestCase):
             self.assertIn('name="code" value="ABC12345"', body)
 
 
+class TestTokenlessWizardHttp(TestWizardHttp):
+    """The LAN wizard a headless service runs: no secret path —
+    ``http://<pi>:8899`` must be guessable, the one-time pairing code
+    is the secret. Every secret-path behaviour must hold at ``/``."""
+
+    TOKEN = ""
+
+
 class TestRunWizard(unittest.TestCase):
     """run_wizard — the callable the recorder embeds when unpaired."""
 
@@ -324,6 +337,145 @@ class TestRunWizard(unittest.TestCase):
                     config_path, host="127.0.0.1", open_browser=False
                 )
             self.assertFalse(paired)
+
+    def test_url_file_mirrors_the_url_and_is_removed_on_exit(self) -> None:
+        """The recorder passes url_file so an unprivileged user can
+        read the wizard URL with a plain cat (snap services: reading
+        the journal can ask for an admin password)."""
+        with TemporaryDirectory() as tmp:
+            config_path = _write_config(Path(tmp))
+            url_file = Path(tmp) / "pairing-url.txt"
+            seen: dict[str, str] = {}
+
+            class FakeServer:
+                server_port = 4242
+
+                def __init__(self, *args: object) -> None:
+                    pass
+
+                def serve_forever(self) -> None:
+                    seen["urls"] = url_file.read_text()
+
+                def server_close(self) -> None:
+                    pass
+
+            with patch.object(
+                cloud_pair_gui, "ThreadingHTTPServer", FakeServer
+            ):
+                with patch.object(
+                    cloud_pair_gui.secrets, "token_urlsafe", return_value="tok"
+                ):
+                    paired = run_wizard(
+                        config_path,
+                        host="127.0.0.1",
+                        open_browser=False,
+                        url_file=url_file,
+                    )
+            self.assertFalse(paired)
+            self.assertEqual(seen["urls"], "http://127.0.0.1:4242/tok/\n")
+            # Gone once the wizard exits: no file means nothing to pair.
+            self.assertFalse(url_file.exists())
+
+    def test_network_wizard_url_has_no_secret_path(self) -> None:
+        """The headless service: http://<device>:8899/ — predictable
+        address, one-time pairing code as the only secret."""
+        with TemporaryDirectory() as tmp:
+            config_path = _write_config(Path(tmp))
+            url_file = Path(tmp) / "pairing-url.txt"
+            seen: dict[str, str] = {}
+
+            class FakeServer:
+                server_port = 8899
+
+                def __init__(self, *args: object) -> None:
+                    pass
+
+                def serve_forever(self) -> None:
+                    seen["urls"] = url_file.read_text()
+
+                def server_close(self) -> None:
+                    pass
+
+            with patch.object(
+                cloud_pair_gui, "ThreadingHTTPServer", FakeServer
+            ):
+                run_wizard(
+                    config_path, host="0.0.0.0", open_browser=False,
+                    url_file=url_file,
+                )
+            first = seen["urls"].splitlines()[0]
+            self.assertEqual(
+                first, f"http://127.0.0.1:{cloud_pair_gui.WIZARD_LAN_PORT}/"
+            )
+
+    def test_busy_port_falls_back_to_a_random_one(self) -> None:
+        with TemporaryDirectory() as tmp:
+            config_path = _write_config(Path(tmp))
+            binds: list[int] = []
+
+            class FakeServer:
+                server_port = 4567
+
+                def __init__(self, addr: tuple, handler: object) -> None:
+                    binds.append(addr[1])
+                    if addr[1] != 0:
+                        raise OSError("address in use")
+
+                def serve_forever(self) -> None:
+                    pass
+
+                def server_close(self) -> None:
+                    pass
+
+            with patch.object(
+                cloud_pair_gui, "ThreadingHTTPServer", FakeServer
+            ):
+                paired = run_wizard(
+                    config_path, host="127.0.0.1", port=8899,
+                    open_browser=False,
+                )
+            self.assertFalse(paired)
+            self.assertEqual(binds, [8899, 0])
+
+
+class TestSnapMenuLaunch(unittest.TestCase):
+    """main() under the snap: the applications-menu entry must open
+    the service's wizard (or the dashboard once paired) — no config
+    in the CWD of a menu launch, no terminal."""
+
+    def test_opens_the_service_wizard_url(self) -> None:
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "pairing-url.txt").write_text(
+                "http://127.0.0.1:4242/tok/\nhttp://192.168.1.5:4242/tok/\n"
+            )
+            with patch.dict(os.environ, {"SNAP_DATA": str(base)}):
+                with patch.object(cloud_pair_gui.webbrowser, "open") as browser:
+                    cloud_pair_gui.main()
+            # First line: localhost, the machine the menu was clicked on.
+            browser.assert_called_once_with("http://127.0.0.1:4242/tok/")
+
+    def test_opens_the_dashboard_when_already_paired(self) -> None:
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            config_path = _write_config(base)
+            saved = Parameters.read(config_path)
+            saved.cloud_parameters = CloudParameters(
+                server_url="https://cloud.example.com", device_token="tok123"
+            )
+            saved.save(config_path)
+            with patch.dict(os.environ, {"SNAP_DATA": str(base)}):
+                with patch.object(cloud_pair_gui.webbrowser, "open") as browser:
+                    cloud_pair_gui.main()
+            browser.assert_called_once_with("https://cloud.example.com")
+
+    def test_reports_when_the_service_reports_nothing(self) -> None:
+        with TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"SNAP_DATA": tmp}):
+                with patch.object(cloud_pair_gui, "SERVICE_WAIT_SECONDS", 0.0):
+                    with patch.object(cloud_pair_gui.logger, "error") as error:
+                        cloud_pair_gui.main()
+            error.assert_called_once()
 
 
 class TestPairWithCloudSurfacesServerMessages(unittest.TestCase):
