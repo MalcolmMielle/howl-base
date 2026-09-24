@@ -845,22 +845,33 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#plans-and-billing-2c" class="md-nav__link">
+  <a href="#free-tier-and-limits" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Plans and billing (2c)
+        Free tier and limits
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Plans and billing (2c)">
+    <nav class="md-nav" aria-label="Free tier and limits">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#recovering-a-purchase" class="md-nav__link">
+  <a href="#the-waitlist-door" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Recovering a purchase
+        The waitlist door
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#roles-are-not-for-sale-or-for-the-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roles are not for sale (or for the API)
       
     </span>
   </a>
@@ -1126,22 +1137,33 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#plans-and-billing-2c" class="md-nav__link">
+  <a href="#free-tier-and-limits" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Plans and billing (2c)
+        Free tier and limits
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Plans and billing (2c)">
+    <nav class="md-nav" aria-label="Free tier and limits">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#recovering-a-purchase" class="md-nav__link">
+  <a href="#the-waitlist-door" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Recovering a purchase
+        The waitlist door
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#roles-are-not-for-sale-or-for-the-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roles are not for sale (or for the API)
       
     </span>
   </a>
@@ -1205,10 +1227,11 @@
 
 <h1 id="hosted-cloud-sync">Hosted cloud sync</h1>
 <blockquote>
-<p>The hosted cloud is under active development and not open for sign-up
-yet. Everything below describes the behaviour you get when you point
-your device at a server running the current code — including the
-dashboard UI this page documents.</p>
+<p>The hosted cloud is open to everyone as a <strong>free tier with limits</strong>
+(see <a href="#free-tier-and-limits">Free tier and limits</a>). Everything
+below describes the behaviour you get when you point your device at
+a server running the current code — including the dashboard UI this
+page documents.</p>
 </blockquote>
 <p>The hosted cloud is an optional companion service for the bark monitor.
 Your device keeps working exactly as before — recording, bots, local
@@ -1236,10 +1259,21 @@ recommended:</p>
 <li>On the dashboard, create a device. You get a pairing link (and the
    8-character code inside it).</li>
 <li>On the device, open the pairing wizard:</li>
-<li><strong>Snap</strong>: nothing to launch — the <code>bark-monitor-cloud-record</code>
-     service starts at install and, until paired, <em>is</em> the wizard. Its
-     URL is one command away:
-     <code>snap logs bark-monitor.bark-monitor-cloud-record</code>.</li>
+<li><strong>Snap on a desktop</strong>: click <em>Bark Monitor — Pair with cloud</em>
+     in the applications menu — the wizard opens in the browser, no
+     terminal involved.</li>
+<li><strong>Snap, headless (a Pi)</strong>: the wizard runs on a fixed port —
+     from any device on the same network open the Pi's address,
+     e.g. <code>http://raspberrypi.local:8899</code> (or its IP), and paste the
+     code. No SSH needed.</li>
+<li><strong>Snap, headless, address unknown</strong>: the exact URL (also when
+     the port had to fall back to a random one) is in a plain file
+     next to the config, readable without an admin password (the
+     file is removed once paired):
+     <code>cat /var/snap/bark-monitor/current/pairing-url.txt</code>. The same
+     URL is in the service logs
+     (<code>snap logs bark-monitor.bark-monitor-cloud-record</code>), but on
+     some systems that command asks for an admin password.</li>
 <li><strong>Docker</strong> (<a href="../docker/">compose</a>): same idea — the container
      prints the wizard URL in <code>docker compose logs</code>.</li>
 <li><strong>Pip / desktop</strong>: run <code>bark-monitor-cloud-record</code>, or
@@ -1275,8 +1309,9 @@ CLI instead:</p>
 headless recorders running under the snap service or docker. On the
 dashboard, open the device and click <strong>Reset pairing…</strong>: its token
 stops working immediately, and the recorder notices on its next poll,
-stops recording, and starts the pairing wizard again (its URL lands in
-the service logs, exactly like at install time). Paste the new pairing
+stops recording, and starts the pairing wizard again (its URL lands
+in the same places as at install time — <code>pairing-url.txt</code> next to
+the config and the service logs). Paste the new pairing
 code — from the same account or from a different account or server
 entirely — and recording resumes there. The device's local history
 stays on the machine; only new events go to the newly paired cloud.</p>
@@ -1363,28 +1398,13 @@ port — often a leftover server. Find it with <code>ss -tlnp | grep :8000</code
 </tr>
 <tr>
 <td><code>BARK_CLOUD_FREE_TIER_RETENTION_DAYS</code></td>
-<td>Free-tier history window in days; <code>0</code> keeps everything</td>
-<td><code>0</code> (disabled)</td>
+<td>Free-tier history window in days; <code>0</code> keeps everything (self-hosters)</td>
+<td><code>3</code></td>
 </tr>
 <tr>
-<td><code>BARK_CLOUD_PAYMENT_PROVIDER</code></td>
-<td><code>mollie</code> for real payments</td>
-<td>unset: in-process fake</td>
-</tr>
-<tr>
-<td><code>BARK_CLOUD_MOLLIE_API_KEY</code></td>
-<td>Mollie API key (<code>live_…</code> or <code>test_…</code>)</td>
+<td><code>BARK_CLOUD_WAITLIST_URL</code></td>
+<td>External signup page for the waitlist; unset = the cloud's own mailing waitlist (<code>/#/waitlist</code>)</td>
 <td>unset</td>
-</tr>
-<tr>
-<td><code>BARK_CLOUD_PRO_PRICE</code></td>
-<td>Pro subscription price</td>
-<td><code>5.00</code></td>
-</tr>
-<tr>
-<td><code>BARK_CLOUD_PRO_CURRENCY</code></td>
-<td>Price currency</td>
-<td><code>EUR</code></td>
 </tr>
 <tr>
 <td><code>BARK_CLOUD_AUDIO_STORAGE</code></td>
@@ -1494,86 +1514,92 @@ push:</p>
 </code></pre>
 <p>Then sign in from the dashboard with that email. Re-running wipes and
 re-seeds the account's devices.</p>
-<h2 id="plans-and-billing-2c">Plans and billing (2c)</h2>
-<p>There are two tiers, and every limit is enforced server-side:</p>
+<h2 id="free-tier-and-limits">Free tier and limits</h2>
+<p>There is no paid tier and no billing: the hosted cloud is a free tier,
+open to everyone, with limits that fit on one small server run by one
+human. Two roles exist (<code>users.role</code>), and every limit is enforced
+server-side through a single function (<code>get_limits</code> in
+<code>bark_monitor_cloud/limits.py</code>) — the dashboard and the CLI read the
+same numbers:</p>
 <table>
 <thead>
 <tr>
 <th></th>
-<th>free</th>
-<th>pro</th>
+<th><code>user</code> (free, default)</th>
+<th><code>owner</code> (the operator)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Devices</td>
 <td>1</td>
-<td>10</td>
+<td>unlimited</td>
 </tr>
 <tr>
 <td>Cloud history</td>
-<td>7 days</td>
-<td>10 years</td>
+<td>3 days</td>
+<td>unlimited</td>
 </tr>
 <tr>
-<td>Evidence PDFs</td>
-<td>2 / month</td>
-<td>40 / month</td>
+<td>Audio upload (FLAC, consent-gated)</td>
+<td>not allowed</td>
+<td>allowed</td>
+</tr>
+<tr>
+<td>Evidence PDF report</td>
+<td>not allowed</td>
+<td>allowed</td>
 </tr>
 </tbody>
 </table>
-<p>Your tier lives in <code>users.tier</code> and is flipped <strong>only</strong> by billing
-events (checkout paid, subscription canceled) — there is no API to
-set it by hand. When a free account hits the device limit, creating
-another returns <code>402</code> with an upgrade hint; the dashboard shows the
-same numbers from <code>GET /api/me</code>.</p>
-<p>Payments run behind a <code>PaymentProvider</code> interface
-(<code>bark_monitor_cloud/payments.py</code>):</p>
+<p>The rationale is what one small server can hold with headroom: a
+3-day mirror per account keeps SQLite and disk usage tiny, one device
+covers the typical case (a Pi by the window), and audio plus evidence
+reports are the expensive bits — storage and CPU — so they stay with
+the operator until there is a reason to offer more. None of it limits
+the device itself: your <code>recording.db</code> always keeps everything, the
+cloud is a mirror, never the source of truth.</p>
+<h3 id="the-waitlist-door">The waitlist door</h3>
+<p>When a limit is hit, the API answers a structured
+<code>limit_exceeded</code> error (naming the limit) and the dashboard shows a
+banner; both carry a human-friendly message pointing at the
+<strong>waitlist</strong> — a mailing waiting list, so nobody has to open a
+repository issue to ask for more.</p>
+<p>The list is part of the cloud itself, deliberately simple:</p>
 <ul>
-<li><strong>fake</strong> (default): an in-memory provider with no network. The
-  checkout URL points at <code>/billing/fake/pay/&lt;ref&gt;</code> on the server
-  itself, which renders a small <strong>simulated checkout page</strong> — like
-  Mollie's hosted checkout, minus money. Click Pay and the payment
-  flips to paid, running the exact same event handling a real webhook
-  would. This is how you try pro mode without subscribing: Upgrade →
-  Pay → you're back on the dashboard as pro (Cancel subscription
-  drops you to free again). Test suite and dev server use it too.</li>
-<li><strong>mollie</strong>: the real thing (<code>BARK_CLOUD_PAYMENT_PROVIDER=mollie</code> +
-  <code>BARK_CLOUD_MOLLIE_API_KEY</code>), on Mollie's official Python SDK
-  (<code>mollie-api-py</code>) — the SDK owns the URL topology, including the
-  customer-scoped subscription endpoints. Checkout creates a customer
-  and a first payment; the webhook (<code>POST /billing/webhook</code>,
-  form-encoded <code>id=&lt;payment_ref&gt;</code> like Mollie sends) re-fetches the
-  payment and activates the subscription on <code>paid</code>. Cancel is
-  customer-scoped too: the user row's <code>mollie_customer_id</code> is looked
-  up and passed along. A missing customer id fails the cancel loudly
-  rather than silently keep billing. Unknown payment refs are
-  answered <code>200 {"status": "ignored"}</code> so Mollie stops retrying.</li>
+<li><strong>Joining</strong>: <code>/#/waitlist</code> on the dashboard — a plain email form,
+  no account needed (<code>POST /waitlist</code> for anything else that wants
+  to point at it). One row per email, friendly re-subscriptions, no
+  verification mail.</li>
+<li><strong>Reading it</strong>: the list is the operator's. <code>GET /api/waitlist</code>
+  (owner role) returns what has been collected, oldest first — or
+  read the <code>waitlist</code> table directly in the database.</li>
+<li><strong>The cloud never sends mail from here.</strong> When there is something
+  to tell the list, the operator exports the addresses and mails
+  from wherever they already send mail.</li>
 </ul>
-<p>Cancel from the dashboard cancels at the provider and drops the
-account back to free; no proration, the limits simply re-apply.</p>
-<h3 id="recovering-a-purchase">Recovering a purchase</h3>
-<p>Two mechanisms, both scoped to the signed-in user:</p>
-<ul>
-<li><strong>Resume</strong>: an abandoned checkout is not lost. <code>GET /billing/me</code>
-  reports the open payment (and <code>POST /billing/checkout</code> returns the
-  <em>same</em> checkout URL instead of minting a second payment — Mollie
-  checkout links live roughly an hour). The Upgrade button becomes
-  <em>Resume checkout</em>.</li>
-<li><strong>Re-check</strong>: the <em>I already paid — re-check</em> button asks the
-  provider directly what happened to this account's payments, and
-  applies what it finds — covering the case where a payment genuinely
-  succeeded but the provider's notification never arrived.</li>
-</ul>
-<p>Lost your session entirely? The account is keyed by email: request a
-new magic link from any browser and everything — tier, devices,
-history — is still there.</p>
+<p>Already running a mailing list elsewhere? Point
+<code>BARK_CLOUD_WAITLIST_URL</code> at its signup page and every waitlist
+pointer — banner, landing page, limit messages — uses that instead.</p>
+<h3 id="roles-are-not-for-sale-or-for-the-api">Roles are not for sale (or for the API)</h3>
+<p><code>users.role</code> is written <strong>only by the operator, directly in the
+database</strong> — no API endpoint can change it (request bodies reject
+unknown fields with a 422, and no code path touches the column; the
+test suite enforces both). Grant yourself unlimited access on a
+self-hosted server the same way:</p>
+<pre><code class="language-sql">UPDATE users SET role = 'owner' WHERE email = 'you@example.com';
+</code></pre>
+<p>The billing-era tables (<code>subscriptions</code>, <code>payments</code>) and the
+<code>users.tier</code> column still exist in the database for schema history,
+but nothing reads or writes them anymore.</p>
 <h2 id="retention-free-tier-history">Retention (free-tier history)</h2>
-<p>The 7-day free history is enforced on the cloud mirror only — the
-device store always keeps everything. With
-<code>BARK_CLOUD_FREE_TIER_RETENTION_DAYS</code> set (self-hosters: leave it <code>0</code>
-to keep everything), every event push also prunes that user's events
-older than the window.</p>
+<p>The 3-day free history is enforced on the cloud mirror only — the
+device store always keeps everything. Every event push prunes that
+user's events older than the window (pruning at ingest: no cron job,
+no extra service), and the ack reports how many events the mirror
+kept and dropped. <code>BARK_CLOUD_FREE_TIER_RETENTION_DAYS</code> overrides the
+window (self-hosters: set it to <code>0</code> to keep everything; the operator
+role is always unlimited).</p>
 <p>Deleting events from a hash chain would normally break verification,
 so the pruner records a <strong>chain anchor</strong> per device: the hash the
 first surviving event chains from. Verification (ingest segment
@@ -1588,8 +1614,11 @@ instead of true genesis, so a pruned account still shows
   tampering with pruned history is rejected just the same.</li>
 </ul>
 <h2 id="audio-flac-consent-gated">Audio (FLAC, consent-gated)</h2>
-<p>Audio upload is <strong>opt-in per device</strong> (GDPR): the consent toggle on
-the Devices page, off by default. The flow:</p>
+<p>Audio upload is <strong>opt-in per device</strong> (GDPR) and an <strong>owner-only
+feature</strong> (free tier: the cloud answers <code>403</code> with a structured
+<code>limit_exceeded</code> naming the limit — the device keeps its recordings
+locally, which is already the default behaviour, so nothing is lost).
+The consent toggle on the Devices page stays off by default. The flow:</p>
 <ol>
 <li>The device converts its WAV recordings to <strong>FLAC</strong> (lossless,
    roughly half the size) and asks the cloud where to PUT it
@@ -1599,7 +1628,8 @@ the Devices page, off by default. The flow:</p>
    recording done locally — it never retries, so an opted-out device
    does not spam the server.</li>
 <li>
-<p>With consent, the upload goes to whichever storage is configured:</p>
+<p>With consent (and the owner role), the upload goes to whichever
+   storage is configured:</p>
 </li>
 <li>
 <p><strong>local disk</strong> (default): files under <code>&lt;db dir&gt;/audio/</code>, served

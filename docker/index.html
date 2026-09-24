@@ -1157,11 +1157,12 @@ service — the Windows/macOS counterpart of the snap daemon on Linux:</p>
 <pre><code class="language-bash">docker compose -f docker/compose.yaml up -d
 </code></pre>
 <p>On first start the container has no pairing yet, so the recorder
-starts the <a href="../cloud/#pairing-a-device">pairing wizard</a> on port 8753
-and prints its URL in the logs:</p>
-<pre><code class="language-bash">docker compose -f docker/compose.yaml logs
+starts the <a href="../cloud/#pairing-a-device">pairing wizard</a> on the fixed
+port 8753 — open it directly in the laptop browser:</p>
+<pre><code class="language-text">http://localhost:8753
 </code></pre>
-<p>Open that URL in the laptop browser, paste the pairing code from the
+<p>(need the exact URL for some reason? <code>docker compose -f
+docker/compose.yaml logs</code> prints it). Paste the pairing code from the
 dashboard, and recording starts — <code>restart: unless-stopped</code> brings it
 back after reboots and Docker Desktop restarts. Nothing to write by
 hand: the config file is created on first run and everything (config,

@@ -1008,13 +1008,25 @@ bark-monitor.bark-monitor-cloud-record  # record to the hosted cloud (service)
 <h3 id="hosted-cloud-nothing-to-launch">Hosted cloud: nothing to launch</h3>
 <p><code>bark-monitor-cloud-record</code> installs as an always-on service: it
 starts with <code>snap install</code>, comes back after a reboot, and needs no
-config file — one is created with default folders on first start.
-Until the device is paired, the service runs the
-<a href="../cloud/#pairing-a-device">pairing wizard</a> and logs its URL:</p>
-<pre><code class="language-bash">snap logs bark-monitor.bark-monitor-cloud-record
+config file — one is created with default folders on first start.</p>
+<p><strong>On a desktop, no terminal is needed at all:</strong> the applications menu
+has a <em>Bark Monitor — Pair with cloud</em> entry. Click it and the
+pairing wizard opens in your browser (once paired, the same entry
+opens your cloud dashboard).</p>
+<p><strong>Headless (a Pi without a screen):</strong> the service runs the wizard on
+a fixed port. From any device on the same network — your phone,
+your laptop — open the Pi's address, e.g.</p>
+<pre><code class="language-text">http://raspberrypi.local:8899      # or the Pi's IP: http://192.168.1.42:8899
 </code></pre>
-<p>Open the URL in a browser, paste the pairing code from the dashboard,
-and recording starts by itself. Stop and start it like any snap
+<p>and paste the pairing code from the dashboard; recording starts by
+itself. Until the device is paired, the wizard also writes its exact
+URL to a plain file next to the config — no admin password needed:</p>
+<pre><code class="language-bash">cat /var/snap/bark-monitor/current/pairing-url.txt
+</code></pre>
+<p>The same URL is in the service logs
+(<code>snap logs bark-monitor.bark-monitor-cloud-record</code>), but on some
+systems that command asks for an admin password. The file disappears
+once the device is paired. Stop and start it like any snap
 service:</p>
 <pre><code class="language-bash">snap stop bark-monitor.bark-monitor-cloud-record
 snap start bark-monitor.bark-monitor-cloud-record
