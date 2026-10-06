@@ -908,18 +908,22 @@ already).</p>
   <code>BARK_CLOUD_MATRIX_NOTIFY_MIN_INTERVAL_SECONDS</code> (default 300s), so
   a barking dog does not spam your room.</li>
 </ul>
-<p>Running the bot (server operator, once):</p>
+<p><code>serve</code> starts the bot with the server when these are set — nothing
+extra to launch:</p>
 <pre><code>BARK_CLOUD_MATRIX_HOMESERVER=https://your-homeserver.tld \
 BARK_CLOUD_MATRIX_USER_ID=@bark:your-homeserver.tld \
 BARK_CLOUD_MATRIX_PASSWORD=... \
-python -m bark_monitor_cloud.scripts.matrix_bot
+python -m bark_monitor_cloud.scripts.serve
+</code></pre>
+<p>To run the bot alone instead (e.g. on a different host):</p>
+<pre><code>python -m bark_monitor_cloud.scripts.matrix_bot
 </code></pre>
 <p>Install the extra first: <code>pip install bark-monitor-cloud[matrix]</code> (or
 add <code>niobot</code> to the environment). Any Matrix homeserver works;
 a self-hosted <a href="https://github.com/matrix-construct/tuwunel">Tuwunel</a>
 instance is the lowest-latency option when it runs next to the cloud.
-The bot is a separate process sharing the cloud's database — run it
-on the same host as the API server.</p>
+The bot shares the cloud's SQLite database — keep it on the same host
+as the API server (which <code>serve</code> does by construction).</p>
 
 
 

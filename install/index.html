@@ -1021,8 +1021,13 @@ your laptop — open the Pi's address, e.g.</p>
 <p>and paste the pairing code from the dashboard; recording starts by
 itself. Until the device is paired, the wizard also writes its exact
 URL to a plain file next to the config — no admin password needed:</p>
-<pre><code class="language-bash">cat /var/snap/bark-monitor/current/pairing-url.txt
+<pre><code class="language-bash">cat /var/snap/bark-monitor/common/pairing-url.txt
 </code></pre>
+<p>Once paired, the same address answers a status page instead of going
+dark: <code>http://&lt;device&gt;:8899</code> reports that the device is paired and
+offers <strong>Unpair this device</strong> — dropping the saved token and starting
+the wizard again, no dashboard round-trip needed (handy to move the
+device to another account, or to re-sell a Pi).</p>
 <p>The same URL is in the service logs
 (<code>snap logs bark-monitor.bark-monitor-cloud-record</code>), but on some
 systems that command asks for an admin password. The file disappears
