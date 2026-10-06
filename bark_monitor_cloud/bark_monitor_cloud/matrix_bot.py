@@ -56,13 +56,6 @@ class CloudBarkMatrixBot:
         ):
             self._bot.add_command(niobot.Command(name=name, callback=callback))
 
-        self._bot.add_command(
-            niobot.Command(name="start_recorder", callback=self.start)
-        )
-        self._bot.add_command(
-            niobot.Command(name="stop_recorder", callback=self.stop)
-        )
-
     def run(self) -> None:
         self._bot.run(password=self._password)
 
