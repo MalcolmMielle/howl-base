@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from bark_monitor_cloud.deps import get_current_user, get_db
-from bark_monitor_cloud.email import smtp_configured
+from bark_monitor_cloud.mailer import smtp_configured
 
 router = APIRouter(prefix="/api/email", tags=["email"])
 

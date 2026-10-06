@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 from bark_events import EVENT_KIND_BARK
 
-from bark_monitor_cloud import email
+from bark_monitor_cloud import mailer
 from bark_monitor_cloud.config import get_settings
 from bark_monitor_cloud.db import from_iso, iso, utcnow
 from bark_monitor_cloud.matrix_store import _notification_message
@@ -89,7 +89,7 @@ def send_due_digests(connection: Any, now=None) -> int:
             " enabled for your bark monitor account."
         )
         try:
-            email.deliver_message(message)
+            mailer.deliver_message(message)
         except Exception as error:  # noqa: BLE001 - the loop must survive
             print(
                 f"[email-notify] digest to {user['email']} failed: {error}",

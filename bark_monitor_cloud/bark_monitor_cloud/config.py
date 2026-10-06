@@ -10,6 +10,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 _DOTENV = Path(__file__).resolve().parent.parent / ".env"
@@ -19,7 +20,9 @@ class Settings(BaseSettings):
     # Empty secret generates one at startup (dev only) and logs a
     # warning: production must set it explicitly.
     secret_key: str = ""
-    database_path: str = "bark_monitor_cloud.db"
+    # SQLite file location: empty anchors to ~/.howlbase (see
+    # _anchor_database_path); tildes in explicit values are expanded.
+    database_path: str = ""
     magic_link_ttl_minutes: int = 30
     device_token_bytes: int = 32
     pairing_code_ttl_minutes: int = 60
@@ -86,6 +89,42 @@ class Settings(BaseSettings):
         "env_file": None if os.environ.get("BARK_CLOUD_NO_DOTENV") else _DOTENV,
     }
 
+    @field_validator("database_path", mode="after")
+    @classmethod
+    def _anchor_database_path(cls, value: str) -> str:
+        """Anchor the default DB to ~/.howlbase, not the cwd.
+
+        Empty anchors to ~/.howlbase/bark_monitor_cloud.db (directory
+        created on demand) — a cwd-relative default made the served DB
+        depend on the launch directory. Tildes in explicit values are
+        expanded.
+        """
+        if value:
+            return str(Path(value).expanduser())
+        default_db = Path.home() / ".howlbase" / "bark_monitor_cloud.db"
+        default_db.parent.mkdir(parents=True, exist_ok=True)
+        return str(default_db)
+
+    @model_validator(mode="after")
+    def _build_brevo_smtp_url(self) -> "Settings":
+        """smtp_url, when set, wins; otherwise build it from the Brevo parts."""
+        if not self.smtp_url and self.brevo_smtp_key:
+            if not self.brevo_smtp_login:
+                print(  # noqa: T201
+                    "WARNING: BARK_CLOUD_BREVO_SMTP_KEY set without"
+                    " BARK_CLOUD_BREVO_SMTP_LOGIN — no SMTP URL can be built."
+                )
+            else:
+                # One line in .env instead of a URL to copy together: the
+                # relay's host/port/TLS are constants of the service. The
+                # login may contain "@" (it usually does) — the parser in
+                # mailer.py splits userinfo at the last "@".
+                self.smtp_url = (
+                    f"smtp://{self.brevo_smtp_login}:{self.brevo_smtp_key}"
+                    "@smtp-relay.brevo.com:587"
+                )
+        return self
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -96,19 +135,4 @@ def get_settings() -> Settings:
             "WARNING: BARK_CLOUD_SECRET_KEY not set; generated one is "
             "ephemeral (sessions reset on restart). Dev only."
         )
-    if not settings.smtp_url and settings.brevo_smtp_key:
-        if not settings.brevo_smtp_login:
-            print(  # noqa: T201
-                "WARNING: BARK_CLOUD_BREVO_SMTP_KEY set without"
-                " BARK_CLOUD_BREVO_SMTP_LOGIN — no SMTP URL can be built."
-            )
-        else:
-            # One line in .env instead of a URL to copy together: the
-            # relay's host/port/TLS are constants of the service. The
-            # login may contain "@" (it usually does) — the parser in
-            # email.py splits userinfo at the last "@".
-            settings.smtp_url = (
-                f"smtp://{settings.brevo_smtp_login}:{settings.brevo_smtp_key}"
-                "@smtp-relay.brevo.com:587"
-            )
     return settings

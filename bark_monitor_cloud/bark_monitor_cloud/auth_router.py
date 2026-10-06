@@ -12,7 +12,7 @@ from bark_monitor_cloud import security
 from bark_monitor_cloud.config import get_settings
 from bark_monitor_cloud.db import from_iso, iso, utcnow
 from bark_monitor_cloud.deps import get_db
-from bark_monitor_cloud.email import send_magic_link_email
+from bark_monitor_cloud.mailer import send_magic_link_email
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
