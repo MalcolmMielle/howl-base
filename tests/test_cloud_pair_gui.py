@@ -449,7 +449,7 @@ class TestSnapMenuLaunch(unittest.TestCase):
             (base / "pairing-url.txt").write_text(
                 "http://127.0.0.1:4242/tok/\nhttp://192.168.1.5:4242/tok/\n"
             )
-            with patch.dict(os.environ, {"SNAP_DATA": str(base)}):
+            with patch.dict(os.environ, {"SNAP_NAME": "bark-monitor", "SNAP_COMMON": str(base)}):
                 with patch.object(cloud_pair_gui.webbrowser, "open") as browser:
                     cloud_pair_gui.main()
             # First line: localhost, the machine the menu was clicked on.
@@ -464,14 +464,14 @@ class TestSnapMenuLaunch(unittest.TestCase):
                 server_url="https://cloud.example.com", device_token="tok123"
             )
             saved.save(config_path)
-            with patch.dict(os.environ, {"SNAP_DATA": str(base)}):
+            with patch.dict(os.environ, {"SNAP_NAME": "bark-monitor", "SNAP_COMMON": str(base)}):
                 with patch.object(cloud_pair_gui.webbrowser, "open") as browser:
                     cloud_pair_gui.main()
             browser.assert_called_once_with("https://cloud.example.com")
 
     def test_reports_when_the_service_reports_nothing(self) -> None:
         with TemporaryDirectory() as tmp:
-            with patch.dict(os.environ, {"SNAP_DATA": tmp}):
+            with patch.dict(os.environ, {"SNAP_NAME": "bark-monitor", "SNAP_COMMON": tmp}):
                 with patch.object(cloud_pair_gui, "SERVICE_WAIT_SECONDS", 0.0):
                     with patch.object(cloud_pair_gui.logger, "error") as error:
                         cloud_pair_gui.main()
@@ -520,6 +520,92 @@ class TestPairWithCloudSurfacesServerMessages(unittest.TestCase):
                 bark_cloud_sync.pair_with_cloud(
                     "https://cloud.example.com", "ABC12345", "uid-1"
                 )
+
+
+class TestRunPairedServer(unittest.TestCase):
+    """run_paired_server — the status page the recorder serves while
+    recording, with the Unpair button that re-enters the wizard."""
+
+    def _free_port(self) -> int:
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            return sock.getsockname()[1]
+
+    def test_page_shows_server_and_unpair_button(self) -> None:
+        port = self._free_port()
+        with patch.object(
+            cloud_pair_gui.secrets, "token_urlsafe", return_value="tok"
+        ):
+            server = cloud_pair_gui.run_paired_server(
+                "https://cloud.example.com",
+                lambda: None,
+                host="127.0.0.1",
+                port=port,
+            )
+        try:
+            self.assertIsNotNone(server)
+            url = f"http://127.0.0.1:{port}/tok/"
+            with urllib.request.urlopen(url, timeout=5) as response:
+                self.assertEqual(response.status, 200)
+                body = response.read().decode("utf-8")
+            self.assertIn("This device is paired", body)
+            self.assertIn("https://cloud.example.com", body)
+            self.assertIn("Unpair this device", body)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_unpair_button_calls_the_callback_once(self) -> None:
+        port = self._free_port()
+        calls: list[str] = []
+        with patch.object(
+            cloud_pair_gui.secrets, "token_urlsafe", return_value="tok"
+        ):
+            server = cloud_pair_gui.run_paired_server(
+                None,
+                lambda: calls.append("unpaired"),
+                host="127.0.0.1",
+                port=port,
+            )
+        try:
+            self.assertIsNotNone(server)
+            base = f"http://127.0.0.1:{port}/tok"
+            with urllib.request.urlopen(
+                urllib.request.Request(f"{base}/unpair", method="POST"),
+                timeout=5,
+            ) as response:
+                self.assertEqual(response.status, 200)
+                body = response.read().decode("utf-8")
+            self.assertIn("Unpaired", body)
+            # The handler runs the callback right after responding: the
+            # response can beat it across threads, so wait, not assert.
+            deadline = time.monotonic() + 5
+            while not calls and time.monotonic() < deadline:
+                time.sleep(0.05)
+            self.assertEqual(calls, ["unpaired"])
+            # A second POST is refused: unpairing is a one-shot.
+            with self.assertRaises(HTTPError) as ctx:
+                urllib.request.urlopen(
+                    urllib.request.Request(f"{base}/unpair", method="POST"),
+                    timeout=5,
+                )
+            self.assertEqual(ctx.exception.code, 404)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_taken_port_returns_none(self) -> None:
+        port = self._free_port()
+        with socket.socket() as blocker:
+            blocker.bind(("127.0.0.1", port))
+            blocker.listen(1)
+            server = cloud_pair_gui.run_paired_server(
+                "https://cloud.example.com",
+                lambda: None,
+                host="127.0.0.1",
+                port=port,
+            )
+        self.assertIsNone(server)
 
 
 if __name__ == "__main__":

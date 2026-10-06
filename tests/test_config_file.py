@@ -86,18 +86,44 @@ class TestConfig(unittest.TestCase):
 
 
 class TestDefaultConfigPath(unittest.TestCase):
-    def test_snap_data_wins_when_set(self) -> None:
-        with without_env("SNAP_DATA", "XDG_DATA_HOME"):
+    def test_snap_common_wins_when_set(self) -> None:
+        with without_env("SNAP_COMMON", "SNAP_DATA", "SNAP_NAME", "XDG_DATA_HOME"):
             with patch.dict(
-                os.environ, {"SNAP_DATA": "/var/snap/bark-monitor/x"}
+                os.environ,
+                {
+                    "SNAP_NAME": "bark-monitor",
+                    "SNAP_COMMON": "/var/snap/bark-monitor/common",
+                    "SNAP_DATA": "/var/snap/bark-monitor/x8",
+                },
             ):
                 self.assertEqual(
                     default_config_path(),
-                    Path("/var/snap/bark-monitor/x/parameters.json"),
+                    Path("/var/snap/bark-monitor/common/parameters.json"),
                 )
 
+    def test_another_snaps_environment_is_ignored(self) -> None:
+        """A process inside a *different* snap has its own ``SNAP_COMMON``:
+        writing there would corrupt that snap's data dir — use XDG."""
+        with without_env("SNAP_COMMON", "SNAP_DATA", "SNAP_NAME", "XDG_DATA_HOME"):
+            with patch.dict(
+                os.environ,
+                {
+                    "SNAP_NAME": "some-ide",
+                    "SNAP_COMMON": "/var/snap/some-ide/common",
+                },
+            ):
+                with patch.dict(
+                    os.environ, {"XDG_DATA_HOME": "/home/u/.local/share"}
+                ):
+                    self.assertEqual(
+                        default_config_path(),
+                        Path(
+                            "/home/u/.local/share/bark-monitor/parameters.json"
+                        ),
+                    )
+
     def test_xdg_data_home_is_used_outside_the_snap(self) -> None:
-        with without_env("SNAP_DATA"):
+        with without_env("SNAP_COMMON", "SNAP_DATA"):
             with patch.dict(
                 os.environ, {"XDG_DATA_HOME": "/home/u/.local/share"}
             ):
@@ -145,7 +171,7 @@ class TestLoadOrBootstrap(unittest.TestCase):
 
     def test_without_config_file_flag_the_default_path_is_used(self) -> None:
         with TemporaryDirectory() as tmp:
-            with without_env("SNAP_DATA", "XDG_DATA_HOME"):
+            with without_env("SNAP_COMMON", "SNAP_DATA", "XDG_DATA_HOME"):
                 # Point the default straight into the temp dir.
                 with patch.object(
                     Path,

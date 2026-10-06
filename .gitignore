@@ -28,6 +28,10 @@ bark_monitor_cloud.db-shm
 bark_monitor_cloud.db-wal
 bark_monitor_cloud/bark_monitor_cloud.db*
 
+# local server defaults with real secrets (SMTP relay key, Matrix
+# bot password, session secret); .env.example is the template
+bark_monitor_cloud/.env
+
 # operator runbook: the real-Mollie test recipe and private ops notes
 # (docs/ publishes to Codeberg Pages; this file never gets published)
 PRIVATE_NOTES.md

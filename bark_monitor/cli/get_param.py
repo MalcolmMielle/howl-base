@@ -120,15 +120,21 @@ class Parameters:
 def default_config_path() -> Path:
     """Config location when no ``--config-file`` is given.
 
-    Under the snap's ``bark-monitor-cloud-record`` daemon ``SNAP_DATA`` is
-    set and points at the snap's writable data dir (``/var/snap/...``),
-    which survives reinstalls and is not tied to a login session — the
-    daemon has no terminal to receive a path through. Everywhere else a
-    per-user data dir is used.
+    Under the snap (``SNAP_NAME`` is ``bark-monitor``, matching the
+    name in ``snap/snapcraft.yaml``) the config lives in
+    ``SNAP_COMMON`` — the snap's revision-independent data dir
+    (``/var/snap/<snap>/common``): its absolute path survives
+    refreshes, so the folder paths saved inside the config never go
+    stale (``SNAP_DATA`` would be revision-pinned to
+    ``/var/snap/<snap>/<rev>``). Everywhere else — pip installs, docker
+    — a per-user data dir is used.
     """
-    snap_data = os.environ.get("SNAP_DATA")
-    if snap_data:
-        return Path(snap_data) / "parameters.json"
+    # The name gate keeps a process inside *another* snap from writing
+    # into that snap's ``SNAP_COMMON``.
+    if os.environ.get("SNAP_NAME") == "bark-monitor":
+        common = os.environ.get("SNAP_COMMON")
+        if common:
+            return Path(common) / "parameters.json"
     xdg_data = os.environ.get("XDG_DATA_HOME")
     base = Path(xdg_data) if xdg_data else Path.home() / ".local/share"
     return base / "bark-monitor" / "parameters.json"

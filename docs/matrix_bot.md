@@ -65,12 +65,19 @@ The DM then accepts:
   `BARK_CLOUD_MATRIX_NOTIFY_MIN_INTERVAL_SECONDS` (default 300s), so
   a barking dog does not spam your room.
 
-Running the bot (server operator, once):
+`serve` starts the bot with the server when these are set — nothing
+extra to launch:
 
 ```
 BARK_CLOUD_MATRIX_HOMESERVER=https://your-homeserver.tld \
 BARK_CLOUD_MATRIX_USER_ID=@bark:your-homeserver.tld \
 BARK_CLOUD_MATRIX_PASSWORD=... \
+python -m bark_monitor_cloud.scripts.serve
+```
+
+To run the bot alone instead (e.g. on a different host):
+
+```
 python -m bark_monitor_cloud.scripts.matrix_bot
 ```
 
@@ -78,6 +85,6 @@ Install the extra first: `pip install bark-monitor-cloud[matrix]` (or
 add `niobot` to the environment). Any Matrix homeserver works;
 a self-hosted [Tuwunel](https://github.com/matrix-construct/tuwunel)
 instance is the lowest-latency option when it runs next to the cloud.
-The bot is a separate process sharing the cloud's database — run it
-on the same host as the API server.
+The bot shares the cloud's SQLite database — keep it on the same host
+as the API server (which `serve` does by construction).
 

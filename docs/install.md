@@ -63,8 +63,14 @@ itself. Until the device is paired, the wizard also writes its exact
 URL to a plain file next to the config — no admin password needed:
 
 ```bash
-cat /var/snap/bark-monitor/current/pairing-url.txt
+cat /var/snap/bark-monitor/common/pairing-url.txt
 ```
+
+Once paired, the same address answers a status page instead of going
+dark: `http://<device>:8899` reports that the device is paired and
+offers **Unpair this device** — dropping the saved token and starting
+the wizard again, no dashboard round-trip needed (handy to move the
+device to another account, or to re-sell a Pi).
 
 The same URL is in the service logs
 (`snap logs bark-monitor.bark-monitor-cloud-record`), but on some

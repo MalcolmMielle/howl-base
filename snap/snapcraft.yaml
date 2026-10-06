@@ -51,8 +51,6 @@ parts:
     after: [ alsa-mixin ]
     plugin: python
     build-packages: [curl, portaudio19-dev] # necessary at build time
-    build-snaps:
-      - astral-uv
     build-environment:
       - UV_FROZEN: "true"
       - UV_PROJECT_ENVIRONMENT: $CRAFT_PART_INSTALL
@@ -61,6 +59,10 @@ parts:
       - CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     source: .
     override-build: |
+      # CI containers have no snapd, so build-snaps can't provide uv: install
+      # the standalone binary into the part workspace instead.
+      curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$CRAFT_PART_BUILD_WORK/.uv-bin" sh
+      export PATH="$CRAFT_PART_BUILD_WORK/.uv-bin:$PATH"
       # core26 has no Python in the base, so provision uv's relocatable CPython
       # into the payload. The python plugin then links the venv against the
       # bundled usr/bin/python3.14.

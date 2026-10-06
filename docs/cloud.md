@@ -165,6 +165,7 @@ port — often a leftover server. Find it with `ss -tlnp | grep :8000`
 | `BARK_CLOUD_SECRET_KEY` | JWT signing key for sessions | unset: random per process |
 | `BARK_CLOUD_DATABASE_PATH` | SQLite file location | `bark_monitor_cloud.db` |
 | `BARK_CLOUD_SMTP_URL` | SMTP relay for magic links, `smtp://user:pass@host:587` | unset: link printed to server log |
+| `BARK_CLOUD_BREVO_SMTP_KEY` | Brevo SMTP key; with `_BREVO_SMTP_LOGIN` the relay URL is built for you (`SMTP_URL` wins) | unset |
 | `BARK_CLOUD_SMTP_FROM` | From: address for the emails | `bark monitor <noreply@…>` |
 | `BARK_CLOUD_BASE_URL` | Origin for links in emails | unset: request host |
 | `BARK_CLOUD_FORWARDED_ALLOW_IPS` | Proxy trust for `X-Forwarded-For` | unset |

@@ -1,0 +1,56 @@
+name: Publish to Snap Store
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  snap:
+    name: Build and publish
+    runs-on: codeberg-small-lazy
+    container:
+      # snapcraft --destructive-mode builds directly in the container, so it
+      # must match the snap base (core26)
+      image: ubuntu:26.04
+    env:
+      # Used both by remote-build (Launchpad auth goes through the store
+      # login) and by the upload step
+      SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+    steps:
+      - uses: https://codeberg.org/actions/checkout@v4
+        with:
+          # snapcraft's "version: git" needs the tags and full history
+          fetch-depth: 0
+
+      - name: Install snapcraft
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq python3 python3-venv python3-pip python3-apt \
+            git curl ca-certificates libgit2-dev pkg-config build-essential \
+            patchelf squashfs-tools snapd
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          # snapcraft is not on PyPI (the package there stopped at 4.x): install
+          # the release tag into a venv that can see the system python3-apt
+          # module, which snapcraft needs in destructive mode.
+          python3 -m venv --system-site-packages /opt/snapcraft
+          /opt/snapcraft/bin/pip install -q "snapcraft @ git+https://github.com/canonical/snapcraft.git@9.1.2"
+          ln -s /opt/snapcraft/bin/snapcraft /usr/local/bin/snapcraft
+          # The snapcraft snap ships this launcher on PATH; a pip install doesn't.
+          printf '#!/opt/snapcraft/bin/python -E\nimport sys\nfrom craft_parts.ctl import main\nsys.exit(main())\n' > /usr/local/bin/craftctl
+          chmod +x /usr/local/bin/craftctl
+
+      - name: Build the amd64 snap
+        run: snapcraft pack --destructive-mode --build-for amd64
+
+      - name: Build the arm64 snap on Launchpad
+        # Codeberg has no arm64 runners: remote-build compiles arm64 natively
+        # on Launchpad's builders, then downloads the finished snap here.
+        run: snapcraft remote-build --build-for arm64 --launchpad-accept-public-upload
+
+      - name: Publish to the Snap Store
+        if: github.event_name == 'release'
+        run: |
+          snapcraft upload --release=stable bark-monitor_*_amd64.snap
+          snapcraft upload --release=stable bark-monitor_*_arm64.snap

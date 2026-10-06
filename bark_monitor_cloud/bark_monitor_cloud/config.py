@@ -1,8 +1,18 @@
-"""Settings via environment variables (12-factor, PaaS-friendly)."""
+"""Settings via environment variables (12-factor, PaaS-friendly).
 
+Real environment variables win; ``bark_monitor_cloud/.env`` (gitignored,
+next to this package) provides local defaults so a dev server starts
+with the SMTP relay and a persistent secret key without exporting
+anything.
+"""
+
+import os
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings
+
+_DOTENV = Path(__file__).resolve().parent.parent / ".env"
 
 
 class Settings(BaseSettings):
@@ -26,6 +36,11 @@ class Settings(BaseSettings):
     # SMTP relay for magic links; empty = print to log (dev).
     smtp_url: str = ""
     smtp_from: str = "bark monitor <noreply@bark-monitor.cloud>"
+    # Brevo (Sendinblue) SMTP relay: with the account's SMTP key and
+    # login (both from the Brevo console) the SMTP URL is built
+    # automatically — smtp_url, when set, wins.
+    brevo_smtp_key: str = ""
+    brevo_smtp_login: str = ""
     # Base URL for links in emails; empty keeps the request host.
     base_url: str = ""
     # Sent when the app runs behind a reverse proxy (Fly/Railway).
@@ -64,7 +79,12 @@ class Settings(BaseSettings):
     # the loop checks who is due (seconds) — the latency floor on a
     # digest.
     email_digest_check_interval_seconds: float = 300.0
-    model_config = {"env_prefix": "BARK_CLOUD_"}
+    # BARK_CLOUD_NO_DOTENV=1 ignores the .env file (tests stay
+    # hermetic; a deployment with real env vars doesn't need it).
+    model_config = {
+        "env_prefix": "BARK_CLOUD_",
+        "env_file": None if os.environ.get("BARK_CLOUD_NO_DOTENV") else _DOTENV,
+    }
 
 
 @lru_cache
@@ -76,4 +96,19 @@ def get_settings() -> Settings:
             "WARNING: BARK_CLOUD_SECRET_KEY not set; generated one is "
             "ephemeral (sessions reset on restart). Dev only."
         )
+    if not settings.smtp_url and settings.brevo_smtp_key:
+        if not settings.brevo_smtp_login:
+            print(  # noqa: T201
+                "WARNING: BARK_CLOUD_BREVO_SMTP_KEY set without"
+                " BARK_CLOUD_BREVO_SMTP_LOGIN — no SMTP URL can be built."
+            )
+        else:
+            # One line in .env instead of a URL to copy together: the
+            # relay's host/port/TLS are constants of the service. The
+            # login may contain "@" (it usually does) — the parser in
+            # email.py splits userinfo at the last "@".
+            settings.smtp_url = (
+                f"smtp://{settings.brevo_smtp_login}:{settings.brevo_smtp_key}"
+                "@smtp-relay.brevo.com:587"
+            )
     return settings

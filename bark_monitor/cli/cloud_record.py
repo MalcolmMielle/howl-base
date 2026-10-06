@@ -23,11 +23,17 @@ account or server entirely from the cloud.
 
 import logging
 import os
+import threading
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from bark_monitor import logger
 from bark_monitor.cli.build_sync import build_sync_service
-from bark_monitor.cli.cloud_pair_gui import WIZARD_LAN_PORT, run_wizard
+from bark_monitor.cli.cloud_pair_gui import (
+    WIZARD_LAN_PORT,
+    run_paired_server,
+    run_wizard,
+)
 from bark_monitor.cli.get_param import (
     Parameters,
     load_or_bootstrap_parameters,
@@ -36,33 +42,42 @@ from bark_monitor.cloud_control import CommandPoller
 from bark_monitor.recorders.yamnet_recorder import YamnetRecorder
 
 
-def _pair_if_needed(parameters: Parameters, config_path: Path) -> Parameters:
-    """Run the wizard when no device token exists, then re-read the config.
+def _pairing_bind() -> tuple[str, int, bool]:
+    """(host, port, open_browser) for the wizard and the paired page.
 
-    Wizard visibility: a desktop session gets localhost plus an opened
-    browser; anything without one (snap daemon, docker, SSH) binds all
-    interfaces on a fixed port — ``http://<device>:8899`` from any
-    browser on the network, no secret path: the one-time pairing code
-    is the secret (predictability is the point on a headless Pi). The
-    URL also lands in ``pairing-url.txt`` next to the config file — a
-    plain ``cat`` of it needs no admin password, while reading a snap
-    service's journal (``snap logs``) can.
     ``BARK_MONITOR_PAIR_HOST`` overrides the bind address — docker
     needs it to expose the wizard on a published port, and then
     ``BARK_MONITOR_PAIR_PORT`` pins that port (0 keeps the automatic
-    choice, which cannot be published).
+    choice, which cannot be published). A desktop session gets
+    localhost plus an opened browser; anything without one (snap
+    daemon, docker, SSH) binds all interfaces on the fixed port —
+    ``http://<device>:8899`` from any browser on the network, no
+    secret path: the one-time pairing code is the secret
+    (predictability is the point on a headless Pi).
+    """
+    if "BARK_MONITOR_PAIR_HOST" in os.environ:
+        return (
+            os.environ["BARK_MONITOR_PAIR_HOST"],
+            int(os.environ.get("BARK_MONITOR_PAIR_PORT", "0")),
+            False,
+        )
+    if os.environ.get("DISPLAY"):
+        return "127.0.0.1", 0, True
+    return "0.0.0.0", WIZARD_LAN_PORT, False
+
+
+def _pair_if_needed(parameters: Parameters, config_path: Path) -> Parameters:
+    """Run the wizard when no device token exists, then re-read the config.
+
+    Wizard visibility: see :func:`_pairing_bind`. The URL also lands in
+    ``pairing-url.txt`` next to the config file — a plain ``cat`` of it
+    needs no admin password, while reading a snap service's journal
+    (``snap logs``) can.
     """
     cloud = parameters.cloud_parameters
     if cloud is not None and cloud.device_token is not None:
         return parameters
-    if "BARK_MONITOR_PAIR_HOST" in os.environ:
-        host = os.environ["BARK_MONITOR_PAIR_HOST"]
-        port = int(os.environ.get("BARK_MONITOR_PAIR_PORT", "0"))
-        open_browser = False
-    elif os.environ.get("DISPLAY"):
-        host, port, open_browser = "127.0.0.1", 0, True
-    else:
-        host, port, open_browser = "0.0.0.0", WIZARD_LAN_PORT, False
+    host, port, open_browser = _pairing_bind()
     logger.info("No cloud pairing found: starting the pairing wizard.")
     paired = run_wizard(
         config_path,
@@ -99,6 +114,14 @@ def _clear_device_token(config_path: Path) -> None:
         saved.save(config_path)
 
 
+def _stop_paired_page(server: ThreadingHTTPServer | None) -> None:
+    """Take the paired page down so the wizard can take the port back."""
+    if server is None:
+        return
+    server.shutdown()
+    server.server_close()
+
+
 def main() -> None:
     # Headless entry point: without this, only WARNING+ ever reaches the
     # console and "Recording started"/"detected <label>" stay invisible.
@@ -107,6 +130,7 @@ def main() -> None:
     parameters, config_path = load_or_bootstrap_parameters()
     recorder: YamnetRecorder | None = None
     poller: CommandPoller | None = None
+    paired_page: ThreadingHTTPServer | None = None
     try:
         while True:
             parameters = _pair_if_needed(parameters, config_path)
@@ -134,18 +158,40 @@ def main() -> None:
             )
             poller.start()
 
+            # While recording, the wizard's address answers "paired"
+            # with an Unpair button — same flow the dashboard's reset
+            # triggers, but without a dashboard round-trip.
+            local_unpair = threading.Event()
+
+            def _unpair_from_page() -> None:
+                logger.info("Unpair requested from the paired page.")
+                local_unpair.set()
+                poller.revoked.set()
+                recorder.stop()
+
+            page_host, page_port, _ = _pairing_bind()
+            paired_page = run_paired_server(
+                cloud.server_url,
+                _unpair_from_page,
+                host=page_host,
+                port=page_port,
+            )
+
             logger.info("Recording to the cloud; Ctrl-C to stop")
             recorder.record()
 
-            # Blocks until the cloud rejects the token: the pairing
-            # was reset from the dashboard, so re-pair and go on.
+            # Blocks until the pairing is gone — revoked by the cloud
+            # (reset from the dashboard) or by the page's button.
             poller.revoked.wait()
 
-            logger.warning(
-                "The cloud rejected this device's token (its pairing was"
-                " reset from the dashboard). Stopping recording and"
-                " starting the pairing wizard again."
-            )
+            _stop_paired_page(paired_page)
+            paired_page = None
+            if not local_unpair.is_set():
+                logger.warning(
+                    "The cloud rejected this device's token (its pairing"
+                    " was reset from the dashboard). Stopping recording and"
+                    " starting the pairing wizard again."
+                )
             poller.stop()
             if recorder.running:
                 recorder.stop()
@@ -153,6 +199,7 @@ def main() -> None:
             parameters = Parameters.read(config_path)
     except KeyboardInterrupt:
         logger.info("Stopping")
+        _stop_paired_page(paired_page)
         if recorder is not None and recorder.running:
             recorder.stop()
         if poller is not None:

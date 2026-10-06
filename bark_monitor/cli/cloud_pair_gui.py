@@ -444,6 +444,121 @@ def run_wizard(
     return state.paired
 
 
+def paired_page(server_url: str | None, action: str) -> bytes:
+    """Status page served while the recorder runs: paired, with Unpair."""
+    server_html = (
+        f" Cloud: <code>{escape(server_url)}</code>." if server_url else ""
+    )
+    body = f"""
+<h1>This device is paired</h1>
+<div class="card">
+  <p class="ok">Recording to the cloud{server_html}</p>
+  <form method="post" action="{action}">
+    <p class="fine">Unpairing drops the saved device token and stops
+      recording; the pairing wizard starts again on this port.</p>
+    <button type="submit">Unpair this device</button>
+  </form>
+</div>
+"""
+    return _page(body)
+
+
+def unpaired_page() -> bytes:
+    return _page("""
+<h1>Unpaired</h1>
+<div class="card">
+  <p class="ok">The device token is dropped and recording has stopped.</p>
+  <p>The pairing wizard takes over this port — reload in a moment.</p>
+</div>
+""")
+
+
+def run_paired_server(
+    server_url: str | None,
+    on_unpair: Callable[[], None],
+    *,
+    host: str = "0.0.0.0",
+    port: int = WIZARD_LAN_PORT,
+) -> ThreadingHTTPServer | None:
+    """Serve a paired-status page with an Unpair button, in the background.
+
+    The wizard's address stays this device's one predictable URL: while
+    the recorder runs, ``http://<device>:8899`` answers "paired" instead
+    of nothing, and its button re-enters the wizard without a terminal
+    or a dashboard round-trip (a headless device can be re-sold or moved
+    between accounts entirely on the LAN). ``on_unpair`` runs once, in
+    the handler thread, after the confirmation page is sent.
+
+    Returns the server — the recorder owns its lifetime (``shutdown()``
+    then ``server_close()`` so the wizard can take the port back), or
+    ``None`` when the port cannot be bound: the page is a convenience,
+    recording must not die for it. The URL shape follows the wizard's
+    (secret path on localhost, plain ``/`` on the network) with the
+    same LAN trust model: anyone who can reach the port could pair
+    anyway.
+    """
+    secret_path = host in ("127.0.0.1", "localhost", "::1")
+    token = secrets.token_urlsafe(16) if secret_path else ""
+    base = f"/{token}" if token else ""
+    # One-shot guard: the Unpair button must not fire twice between the
+    # click and the recorder taking the page down.
+    unpaired = {"done": False}
+
+    class PairedHandler(BaseHTTPRequestHandler):
+        def _send(self, body: bytes, status: int = 200) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _is(self, suffix: str = "") -> bool:
+            return self.path in (f"{base}{suffix}", f"{base}{suffix}/")
+
+        def do_GET(self) -> None:  # noqa: N802 (http.server API)
+            if self._is():
+                self._send(paired_page(server_url, f"{base}/unpair"))
+            else:
+                self._send(_page("<h1>Not found</h1>"), status=404)
+
+        def do_POST(self) -> None:  # noqa: N802 (http.server API)
+            if not self._is("/unpair") or unpaired["done"]:
+                self._send(_page("<h1>Not found</h1>"), status=404)
+                return
+            unpaired["done"] = True
+            self._send(unpaired_page())
+            # No self-shutdown here: the recorder owns this server's
+            # lifetime (it must server_close before the wizard can
+            # take the port back); the flag above makes the button a
+            # one-shot until then.
+            on_unpair()
+
+        def log_message(self, format: str, *args: object) -> None:
+            logger.info("paired page: " + (format % args))
+
+    try:
+        httpd = ThreadingHTTPServer((host, port), PairedHandler)
+    except OSError as error:
+        logger.warning(
+            f"could not bind {host}:{port} for the paired page: {error}"
+            " — unpairing stays possible from the dashboard."
+        )
+        return None
+    display_host = "127.0.0.1" if host in ("localhost", "0.0.0.0", "::") else host
+    path = f"/{token}/" if token else "/"
+    urls = [f"http://{display_host}:{httpd.server_port}{path}"]
+    if host in ("0.0.0.0", "::"):
+        lan = _lan_ip()
+        if lan is not None:
+            urls.append(f"http://{lan}:{httpd.server_port}{path}")
+    for url in urls:
+        print(f"Paired status page: {url}", flush=True)
+    threading.Thread(
+        target=httpd.serve_forever, name="paired-page", daemon=True
+    ).start()
+    return httpd
+
+
 SERVICE_WAIT_SECONDS = 15.0
 """How long the snap menu launcher waits for the recorder service to
 report a wizard or a pairing (a click can race the service start)."""
@@ -458,11 +573,16 @@ def _open(url: str) -> None:
 def _snap_service_state() -> tuple[Path, Path] | None:
     """Wizard-URL file and config of the always-on recorder service.
 
-    All apps of a snap share the same ``$SNAP_DATA`` (same revision),
-    so a menu-launched command can read what the service wrote — no
-    privileges and no terminal involved.
+    All apps of a snap share the same ``$SNAP_COMMON`` — the recorder's
+    revision-independent data dir, where its config and the wizard's
+    URL file live — so a menu-launched command can read what the
+    service wrote: no privileges and no terminal involved. Gated on the
+    snap's own name: a process inside another snap has a
+    ``SNAP_COMMON`` too, but it belongs to that snap.
     """
-    data = os.environ.get("SNAP_DATA")
+    if os.environ.get("SNAP_NAME") != "bark-monitor":
+        return None
+    data = os.environ.get("SNAP_COMMON")
     if not data:
         return None
     base = Path(data)
