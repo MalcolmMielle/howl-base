@@ -1,7 +1,9 @@
 """Serve the cloud app: python -m bark_monitor_cloud.scripts.serve [host] [port].
 
 Defaults to 127.0.0.1:8000 (the address the dashboard dev proxy
-expects); PORT is honoured as the default port for PaaS platforms.
+expects). Port priority: CLI argument, then the PORT env var (the PaaS
+convention — real environment only, .env never reaches it), then
+BARK_CLOUD_PORT from settings (.env included), then 8000.
 Production: uvicorn bark_monitor_cloud.main:app behind your own
 process manager.
 
@@ -50,12 +52,21 @@ def _start_matrix_bot(settings) -> None:
 
 def main() -> None:
     host = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_HOST
-    port = int(sys.argv[2] if len(sys.argv) > 2 else os.environ.get("PORT", "8000"))
 
     # Import late so --help-style misuse does not touch the DB.
     from bark_monitor_cloud.config import get_settings
 
     settings = get_settings()
+
+    # Port priority mirrors the module docstring: CLI arg > PORT env
+    # var > BARK_CLOUD_PORT (.env included) > the 8000 default.
+    if len(sys.argv) > 2:
+        port = int(sys.argv[2])
+    elif os.environ.get("PORT"):
+        port = int(os.environ["PORT"])
+    else:
+        port = settings.port
+
     _start_matrix_bot(settings)
 
     import uvicorn

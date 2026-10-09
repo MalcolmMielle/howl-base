@@ -129,15 +129,18 @@ python -m bark_monitor_cloud.scripts.serve 0.0.0.0 8080  # custom host/port
 ```
 
 The `PORT` environment variable is honoured as the default port (handy
-for PaaS deploys). `uvicorn bark_monitor_cloud.main:app` works too.
+for PaaS deploys), and `BARK_CLOUD_PORT` — from `.env` like the rest of
+the settings — sets it too (a CLI argument wins over both).
+`uvicorn bark_monitor_cloud.main:app` works too.
 
 ### Changing ports
 
-The backend port, three ways (all equivalent):
+The backend port, four ways (all equivalent):
 
 ```bash
 python -m bark_monitor_cloud.scripts.serve 127.0.0.1 8001   # positional [host] [port]
 PORT=8001 python -m bark_monitor_cloud.scripts.serve         # env var
+BARK_CLOUD_PORT=8001  # in bark_monitor_cloud/.env
 uvicorn bark_monitor_cloud.main:app --port 8001  # uvicorn's own flag
 ```
 
@@ -169,6 +172,7 @@ port — often a leftover server. Find it with `ss -tlnp | grep :8000`
 | `BARK_CLOUD_BREVO_SMTP_KEY` | Brevo SMTP key; with `_BREVO_SMTP_LOGIN` the relay URL is built for you (`SMTP_URL` wins) | unset |
 | `BARK_CLOUD_SMTP_FROM` | From: address for the emails | `bark monitor <noreply@…>` |
 | `BARK_CLOUD_BASE_URL` | Origin for links in emails | unset: request host |
+| `BARK_CLOUD_PORT` | Port `serve.py` listens on (its CLI argument and the `PORT` env var win) | `8000` |
 | `BARK_CLOUD_FORWARDED_ALLOW_IPS` | Proxy trust for `X-Forwarded-For` | unset |
 | `BARK_CLOUD_FREE_TIER_RETENTION_DAYS` | Free-tier history window in days; `0` keeps everything (self-hosters) | `3` |
 | `BARK_CLOUD_WAITLIST_URL` | External signup page for the waitlist; unset = the cloud's own mailing waitlist (`/#/waitlist`) | unset |

@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     brevo_smtp_login: str = ""
     # Base URL for links in emails; empty keeps the request host.
     base_url: str = ""
+    # Port serve.py listens on. serve.py's own order still wins:
+    # CLI argument, then the PORT env var (PaaS convention — real
+    # environment only, .env values never reach it), then this.
+    port: int = 8000
     # Sent when the app runs behind a reverse proxy (Fly/Railway).
     forwarded_allow_ips: str = ""
     # Audio storage: "" = local disk under the DB folder, "r2" for
