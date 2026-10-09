@@ -123,6 +123,7 @@ try it locally:
 
 ```bash
 uv sync --package bark-monitor-cloud
+source .venv/bin/activate
 python -m bark_monitor_cloud.scripts.serve            # serves 127.0.0.1:8000
 python -m bark_monitor_cloud.scripts.serve 0.0.0.0 8080  # custom host/port
 ```
@@ -161,7 +162,7 @@ port — often a leftover server. Find it with `ss -tlnp | grep :8000`
 ### Environment variables
 
 | Variable | Meaning | Default |
-|---|---|---|
+| --- | --- | --- |
 | `BARK_CLOUD_SECRET_KEY` | JWT signing key for sessions | unset: random per process |
 | `BARK_CLOUD_DATABASE_PATH` | SQLite file location | `~/.howlbase/bark_monitor_cloud.db` |
 | `BARK_CLOUD_SMTP_URL` | SMTP relay for magic links, `smtp://user:pass@host:587` | unset: link printed to server log |
@@ -248,7 +249,7 @@ server-side through a single function (`get_limits` in
 same numbers:
 
 | | `user` (free, default) | `owner` (the operator) |
-|---|---|---|
+| --- | --- | --- |
 | Devices | 1 | unlimited |
 | Cloud history | 3 days | unlimited |
 | Audio upload (FLAC, consent-gated) | not allowed | allowed |
@@ -302,6 +303,7 @@ UPDATE users SET role = 'owner' WHERE email = 'you@example.com';
 The billing-era tables (`subscriptions`, `payments`) and the
 `users.tier` column still exist in the database for schema history,
 but nothing reads or writes them anymore.
+
 ## Retention (free-tier history)
 
 The 3-day free history is enforced on the cloud mirror only — the

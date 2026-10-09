@@ -128,4 +128,3 @@ uv sync
 > so a plain `uv sync` can record.
 > For development, `uv sync --dev` also installs the test and
 > documentation dependencies.
-```
