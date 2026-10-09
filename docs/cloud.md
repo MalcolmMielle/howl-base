@@ -133,6 +133,21 @@ for PaaS deploys), and `BARK_CLOUD_PORT` — from `.env` like the rest of
 the settings — sets it too (a CLI argument wins over both).
 `uvicorn bark_monitor_cloud.main:app` works too.
 
+On a fresh clone that startup prints no errors but every non-API path
+— `/` included — answers `{"detail":"Not Found"}`: `uv sync` installs
+only the Python side. The web UI is the Vite build output in
+`bark_monitor_cloud/dashboard/dist/`, which is not checked in (CI
+builds it). Until you build it, the API serves alone:
+
+```bash
+cd bark_monitor_cloud/dashboard
+npm ci && npm run build
+```
+
+Restart the server afterwards and `/` serves the dashboard. The API is
+reachable either way — `GET /health` returns `{"status":"ok"}` — which
+tells you a 404 on `/` is a missing UI build, not a broken server.
+
 ### Changing ports
 
 The backend port, four ways (all equivalent):

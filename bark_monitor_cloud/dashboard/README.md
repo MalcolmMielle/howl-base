@@ -77,7 +77,10 @@ npm run build
 
 Outputs to `dist/`. `create_app()` mounts it automatically when
 present: without a build the API serves alone (that is how the test
-suite runs).
+suite runs) and every non-API path — `/` included — returns
+`{"detail":"Not Found"}`. Fresh clones need `npm ci && npm run build`
+here before the server has a web UI; see the
+[cloud docs](../../docs/cloud.md#running-your-own-server).
 
 ## PWA
 
