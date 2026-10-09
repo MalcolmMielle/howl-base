@@ -677,29 +677,37 @@ button.danger.subtle {
   box-shadow: 0 0 0 1px var(--orange);
 }
 
-/* Collapsible device cards: the header toggles the body. */
 .card.device {
   padding: 0;
   overflow: hidden;
+}
+
+/* Collapsible device cards: the header row holds the toggle button
+   (name, badges, chevron) and — for a paired device — the recording
+   controls, so they stay visible with the card collapsed. A div, not
+   the button itself: buttons cannot nest buttons. */
+.device-head-row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s ease;
 }
 
 .device-head {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  width: 100%;
-  padding: 1rem 1.25rem;
+  flex: 1;
+  min-width: 0;
+  padding: 1rem 0.75rem 1rem 1.25rem;
   border-radius: 0;
   background: none;
   border: none;
-  border-bottom: 1px solid transparent;
   cursor: pointer;
   text-align: left;
   color: inherit;
   font: inherit;
-  transition:
-    background 0.15s ease,
-    border-color 0.2s ease;
+  transition: background 0.15s ease;
 }
 
 .device-head:hover {
@@ -711,7 +719,32 @@ button.danger.subtle {
   outline-offset: -2px;
 }
 
-.device.open .device-head {
+/* The chevron is its own toggle button at the row's right edge, after
+   the recording controls: name/badges — controls — chevron. */
+.device-head-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 1rem 1.25rem;
+  border-radius: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  transition: background 0.15s ease;
+}
+
+.device-head-toggle:hover {
+  background: var(--bg);
+}
+
+.device-head-toggle:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+
+.device.open .device-head-row {
   border-bottom-color: #e0d6cb;
 }
 
@@ -765,7 +798,7 @@ button.danger.subtle {
   color: var(--orange);
 }
 
-.device-head .chevron {
+.device-head-toggle .chevron {
   flex: none;
   width: 1.75rem;
   height: 1.75rem;
@@ -780,8 +813,8 @@ button.danger.subtle {
     color 0.2s ease;
 }
 
-.device-head:hover .chevron,
-.device-head:focus-visible .chevron {
+.device-head-toggle:hover .chevron,
+.device-head-toggle:focus-visible .chevron {
   background: var(--orange);
   color: #fff;
 }
@@ -824,8 +857,13 @@ button.danger.subtle {
 
   .device-body-wrap,
   .device-head,
-  .device-head .chevron {
+  .device-head-toggle,
+  .device-head-toggle .chevron {
     transition: none;
+  }
+
+  .recording-control .device-actions button.running {
+    animation: none;
   }
 }
 
@@ -881,6 +919,59 @@ button.danger.subtle {
 
 .headless-pair p {
   margin: 0.5rem 0 0.25rem;
+}
+
+/* Recording controls live in the device header row (visible with the
+   card collapsed): fill = clickable, fade = not, dashed rotating
+   border = the machine is recording. */
+.recording-control {
+  flex: none;
+  padding: 0.25rem 0.25rem 0.25rem 0;
+}
+
+.recording-control .device-actions {
+  flex-wrap: nowrap;
+}
+.recording-control .device-actions button {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.95rem;
+  border: 2px solid transparent;
+}
+
+.recording-control .device-actions button:disabled:not(.running) {
+  opacity: 0.45;
+}
+
+/* "Running": the machine is recording — the Start button (the action
+   that is running) shows a dashed ring rotating around its border.
+   The dashes live in the border-box background layer (a repeating
+   conic gradient) and rotate by animating the gradient's angle; the
+   padding-box layer on top is OPAQUE (the exact color 45%-orange
+   renders on white) so the dashes are visible only in the 2px border
+   strip, never through the fill. Browsers without @property support
+   show the same ring, just not rotating. */
+@property --rec-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.recording-control .device-actions button.running {
+  background:
+    linear-gradient(#f4b18c 0 0) padding-box,
+    repeating-conic-gradient(
+      from var(--rec-angle),
+      var(--orange) 0 9deg,
+      transparent 9deg 18deg
+    )
+    border-box;
+  animation: rec-spin 5s linear infinite;
+}
+
+@keyframes rec-spin {
+  to {
+    --rec-angle: 360deg;
+  }
 }
 
 .consent {

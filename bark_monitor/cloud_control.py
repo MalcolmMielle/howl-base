@@ -26,6 +26,8 @@ from typing import Any, Callable
 
 import requests
 
+from bark_events import DeviceState
+
 from bark_monitor import logger
 from bark_monitor.recorders.base_recorder import BaseRecorder
 
@@ -101,12 +103,29 @@ class CommandPoller(threading.Thread):
     def _fetch(self) -> list[str]:
         response = requests.get(
             f"{self._server}/devices/commands",
-            params={"wait": self._wait},
+            params={"wait": self._wait, "state": self._state().value},
             headers={"Authorization": f"Bearer {self._token}"},
             timeout=self._timeout,
         )
         response.raise_for_status()
         return list(response.json()["commands"])
+
+    def _state(self) -> DeviceState:
+        """The recorder's current state, reported with every poll.
+
+        The poller runs in the recorder's process, so this reads the
+        same attributes ``apply`` writes. After a command is applied
+        the loop re-polls immediately, so the cloud learns the new
+        state within one round-trip of the change — dashboard buttons
+        then reflect it. The values come from the shared
+        ``bark_events.DeviceState``: the device and the cloud agree on
+        the strings once, here.
+        """
+        if not self._recorder.running:
+            return DeviceState.STOPPED
+        if self._recorder.is_paused:
+            return DeviceState.PAUSED
+        return DeviceState.RECORDING
 
     def apply(self, command: str) -> None:
         """Map one cloud command onto the recorder control surface.

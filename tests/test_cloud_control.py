@@ -108,6 +108,43 @@ class TestCommandPollerParameters(unittest.TestCase):
         self.assertEqual(poller._timeout, 3.0)
 
 
+class TestCommandPollerState(unittest.TestCase):
+    """The poller reports what the recorder is doing with every poll:
+    the dashboard's buttons reflect that state."""
+
+    def _params_for(self, recorder: FakeRecorder) -> dict:
+        poller = CommandPoller(
+            server_url="http://cloud.example.com",
+            device_token="token",
+            recorder=recorder,  # type: ignore[arg-type]
+        )
+        response = MagicMock()
+        response.json.return_value = {"commands": []}
+        with patch(
+            "bark_monitor.cloud_control.requests.get",
+            return_value=response,
+        ) as get:
+            poller._fetch()
+        return get.call_args.kwargs["params"]
+
+    def test_stopped_reported(self) -> None:
+        params = self._params_for(FakeRecorder())
+        self.assertEqual(params["state"], "stopped")
+
+    def test_recording_reported(self) -> None:
+        recorder = FakeRecorder()
+        recorder.running = True
+        params = self._params_for(recorder)
+        self.assertEqual(params["state"], "recording")
+
+    def test_paused_reported(self) -> None:
+        recorder = FakeRecorder()
+        recorder.running = True
+        recorder.is_paused = True
+        params = self._params_for(recorder)
+        self.assertEqual(params["state"], "paused")
+
+
 class TestCommandPollerRevoked(unittest.TestCase):
     """A 401 means the pairing was reset from the dashboard: the poller
     must stop retrying and signal ``revoked`` so the recorder can

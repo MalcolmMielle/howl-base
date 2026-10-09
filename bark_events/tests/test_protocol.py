@@ -14,8 +14,10 @@ import unittest
 
 from bark_events import (
     GENESIS_HASH,
+    DeviceState,
     canonical_payload,
     day_totals_from_events,
+    device_state,
     hash_event,
     verify_chain,
     verify_segment,
@@ -131,6 +133,35 @@ class TestProtocol(unittest.TestCase):
         self.assertEqual(
             totals, {"2025-06-01": 45, "2025-06-02": 60}
         )
+
+
+class TestDeviceState(unittest.TestCase):
+    """The merged device state: the recorder states a device reports
+    plus the two the cloud derives. The wire strings are pinned
+    exactly like the event kinds above — a change here breaks the
+    device-cloud protocol and the dashboard's TS type."""
+
+    def test_wire_values_pinned(self) -> None:
+        self.assertEqual(
+            [state.value for state in DeviceState],
+            ["recording", "paused", "stopped", "offline", "unknown"],
+        )
+
+    def test_members_are_their_wire_strings(self) -> None:
+        # StrEnum: a member serializes (str(), json, requests params)
+        # as its value, and compares equal to the plain string.
+        self.assertEqual(str(DeviceState.PAUSED), "paused")
+        self.assertEqual(DeviceState.RECORDING, "recording")
+
+    def test_parse_roundtrip(self) -> None:
+        self.assertIs(device_state("stopped"), DeviceState.STOPPED)
+        self.assertIs(device_state("offline"), DeviceState.OFFLINE)
+
+    def test_missing_or_garbage_degrades_to_unknown(self) -> None:
+        # A state this server does not know yet (or a legacy recorder
+        # that sends none) maps to UNKNOWN, never to a failure.
+        self.assertIs(device_state("exploded"), DeviceState.UNKNOWN)
+        self.assertIs(device_state(None), DeviceState.UNKNOWN)
 
 
 if __name__ == "__main__":

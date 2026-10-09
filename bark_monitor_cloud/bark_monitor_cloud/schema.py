@@ -53,13 +53,18 @@ Version log:
   free tier. Emails are the operator's to read (owner-gated
   ``GET /api/waitlist`` or directly in the database); no verification
   or mailing happens from the cloud itself.
+- v12: ``devices.recording_state`` — what the device's command poller
+  last reported the recorder doing ('recording'/'paused'/'stopped'),
+  sent along with every ``GET /devices/commands`` long-poll. It is
+  what the dashboard's recording-control buttons reflect; NULL on
+  devices whose recorder predates the report.
 """
 
 import sqlite3
 
 from bark_events import EVENTS_TABLE_TENANT
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 # v1: the original 2a/2b schema, kept verbatim so migration of a v1
 # database is "apply nothing, stamp version 1" and fresh databases
@@ -204,6 +209,10 @@ CREATE TABLE IF NOT EXISTS waitlist (
 );
 """
 
+SCHEMA_V12 = """
+ALTER TABLE devices ADD COLUMN recording_state TEXT;
+"""
+
 
 MIGRATIONS: dict[int, str] = {
     # 1 -> 2: run the v2 DDL. Safe on a v1 database (all steps are
@@ -242,6 +251,9 @@ MIGRATIONS: dict[int, str] = {
     # 10 -> 11: the waitlist (see the v11 entry in the version log).
     # CREATE TABLE IF NOT EXISTS — safe on an existing v10 database.
     10: SCHEMA_V11,
+    # 11 -> 12: recorder state reporting (see the v12 entry in the
+    # version log). Plain ADD COLUMN — safe on an existing v11 database.
+    11: SCHEMA_V12,
 }
 
 

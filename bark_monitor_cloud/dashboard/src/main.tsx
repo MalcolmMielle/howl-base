@@ -84,6 +84,18 @@ function Dashboard(): ReactNode {
       .catch(() => undefined);
   };
 
+  // Devices report their recording state on every long-poll (~25s
+  // cadence); refreshing on a faster interval keeps the recording
+  // controls reflecting the machine at all times while the dashboard
+  // is open.
+  useEffect(() => {
+    if (!auth.signedIn || view === "verify" || view === "landing") {
+      return;
+    }
+    const interval = setInterval(refreshDevices, 10_000);
+    return (): void => clearInterval(interval);
+  }, [auth.signedIn, view]);
+
   const renderView = (): ReactNode => {
     if (view === "verify") {
       // Whether or not a session exists, an explicit verify hash wins:

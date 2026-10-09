@@ -20,6 +20,7 @@ existing recording", not as a test to update.
 
 import hashlib
 import json
+from enum import StrEnum
 from typing import Any
 
 GENESIS_HASH = "0" * 64
@@ -32,6 +33,43 @@ EVENT_KIND_BARK = "bark"
 EVENT_KIND_ACTIVITY = "activity"
 EVENT_KIND_RECORDING_START = "recording_start"
 EVENT_KIND_RECORDING_STOP = "recording_stop"
+
+
+class DeviceState(StrEnum):
+    """What a device's recorder is doing — the one state type shared
+    by the device, the cloud, and the dashboard.
+
+    The device's command poller reads the recorder it lives with and
+    reports the first three with every ``GET /devices/commands``
+    long-poll; the cloud stores that in ``devices.recording_state``
+    and derives the last two from liveness: OFFLINE = the poller has
+    not been heard from recently (commands cannot be delivered),
+    UNKNOWN = online but its recorder predates state reporting. Like
+    the event kinds above, the strings are wire contract, so they
+    live here once — neither side spells them by hand.
+    """
+
+    RECORDING = "recording"
+    PAUSED = "paused"
+    STOPPED = "stopped"
+    OFFLINE = "offline"
+    UNKNOWN = "unknown"
+
+
+def device_state(value: str | None) -> DeviceState:
+    """Parse a state from the wire or the database.
+
+    Anything missing or unparseable — a legacy recorder that sends no
+    state, a state this server does not know yet — maps to UNKNOWN:
+    the honest answer, and a degradation that keeps the system working
+    instead of failing the poll.
+    """
+    if value is None:
+        return DeviceState.UNKNOWN
+    try:
+        return DeviceState(value)
+    except ValueError:
+        return DeviceState.UNKNOWN
 
 
 def canonical_payload(payload: dict[str, Any]) -> str:

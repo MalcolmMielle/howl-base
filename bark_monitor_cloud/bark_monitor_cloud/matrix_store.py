@@ -17,8 +17,9 @@ account, not one per user). Per-user state:
   notification; ``matrix_notify_at`` limits the send rate.
 
 Recorder control travels through the ``commands`` table: the bot
-writes a row, the device long-polls ``GET /devices/commands`` (see
-``devices_router``), which fetches-and-acks atomically.
+(or the dashboard's ``POST /devices/{id}/command``) writes a row, the
+device long-polls ``GET /devices/commands`` (see ``devices_router``),
+which fetches-and-acks atomically.
 """
 
 import json
@@ -100,6 +101,24 @@ def enqueue_command(
         )
     connection.commit()
     return [row["name"] for row in rows]
+
+
+def enqueue_command_for_device(
+    connection: Any, device_id: int, command: str, now=None
+) -> None:
+    """Queue a recorder command for one device row, by id.
+
+    The dashboard knows the device id it controls; unlike
+    ``enqueue_command`` this never fans out to same-named devices.
+    """
+    if command not in COMMANDS:
+        raise MatrixLinkError(f"unknown command: {command}")
+    connection.execute(
+        "INSERT INTO commands (device_id, command, created_at)"
+        " VALUES (?, ?, ?)",
+        (device_id, command, iso(utcnow() if now is None else now)),
+    )
+    connection.commit()
 
 
 def fetch_commands(

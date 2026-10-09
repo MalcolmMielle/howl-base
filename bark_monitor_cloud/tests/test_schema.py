@@ -176,6 +176,7 @@ class TestLegacyUpgrade:
             ALTER TABLE users DROP COLUMN matrix_notify_at;
             ALTER TABLE users DROP COLUMN matrix_cursor;
             ALTER TABLE devices DROP COLUMN last_seen;
+            ALTER TABLE devices DROP COLUMN recording_state;
             ALTER TABLE users DROP COLUMN email_notify_enabled;
             ALTER TABLE users DROP COLUMN email_cursor;
             ALTER TABLE users DROP COLUMN email_notify_at;

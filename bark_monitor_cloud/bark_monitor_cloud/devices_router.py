@@ -25,11 +25,13 @@ Audio consent withdrawal deletes all stored audio for the device
 import time
 from typing import Any
 
+from bark_events import DeviceState, device_state
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from bark_monitor_cloud import limits, matrix_store, security
-from bark_monitor_cloud.db import iso, utcnow
+from bark_monitor_cloud.config import get_settings
+from bark_monitor_cloud.db import from_iso, iso, utcnow
 from bark_monitor_cloud.deps import get_current_device, get_current_user, get_db
 
 router = APIRouter(prefix="/devices", tags=["devices"])
@@ -56,6 +58,10 @@ class DeviceOut(BaseModel):
     acked_event_id: int
     audio_consent: bool
     location: str
+    # The machine's current state, what the recording-control buttons
+    # reflect: the bark_events.DeviceState the device reports, or the
+    # cloud-derived OFFLINE/UNKNOWN when it cannot use one.
+    state: DeviceState
 
 
 class PairRequest(BaseModel):
@@ -77,6 +83,18 @@ def _device_out(connection: Any, device_id: int) -> DeviceOut:
     consent = connection.execute(
         "SELECT audio_consent FROM consents WHERE device_id = ?", (device_id,)
     ).fetchone()
+    # Same freshness window the Matrix bot's !status uses
+    # (``matrix_store.status_text``): within 90s = the poller is
+    # holding its long-poll open, so commands reach it.
+    online = False
+    if device["last_seen"] is not None:
+        age = (utcnow() - from_iso(device["last_seen"])).total_seconds()
+        online = age <= 90
+    if not online:
+        state = DeviceState.OFFLINE
+    else:
+        # Missing/unparseable stored values read back as UNKNOWN.
+        state = device_state(device["recording_state"])
     return DeviceOut(
         id=device["id"],
         name=device["name"],
@@ -84,6 +102,7 @@ def _device_out(connection: Any, device_id: int) -> DeviceOut:
         acked_event_id=device["acked_event_id"],
         audio_consent=bool(consent["audio_consent"]) if consent else False,
         location=device["location"] or "",
+        state=state,
     )
 
 
@@ -188,6 +207,14 @@ def device_commands(
     # 30s is the protocol cap the device side also documents: the
     # maximum a long-poll may be held open (threadpool occupation).
     wait: int = Query(default=0, ge=0, le=30),
+    # What the device's recorder is doing right now, a
+    # ``bark_events.DeviceState`` value, sent on every poll so the
+    # dashboard can reflect the machine's current state. A value this
+    # server cannot parse (a newer device's state, garbage) degrades to
+    # UNKNOWN rather than failing the poll — command delivery must
+    # keep working whatever a device reports. Optional: recorders
+    # predating state reporting leave the stored value alone.
+    state: str | None = Query(default=None),
     device: dict[str, Any] = Depends(get_current_device),
     connection=Depends(get_db),
 ) -> CommandsOut:
@@ -199,7 +226,8 @@ def device_commands(
     its own process, so the wait loop re-checks the table — SQLite
     reads are cheap and the 0.25s step bounds delivery latency.
 
-    Liveness (``devices.last_seen``) is written once on arrival, not
+    Liveness (``devices.last_seen``) and the reported recorder state
+    (``devices.recording_state``) are written once on arrival, not
     in the wait loop: an idle long-poll then holds no write lock
     while it waits (the loop only reads), and the previous
     UPDATE-per-re-check multiplied write contention ~100x per poll.
@@ -208,13 +236,18 @@ def device_commands(
     ``matrix_store.fetch_commands``). The bot's ``!status`` reports
     liveness from ``last_seen``.
     """
-    from bark_monitor_cloud.config import get_settings
 
     ttl = get_settings().command_ttl_seconds
-    connection.execute(
-        "UPDATE devices SET last_seen = ? WHERE id = ?",
-        (iso(utcnow()), device["id"]),
-    )
+    if state is None:
+        connection.execute(
+            "UPDATE devices SET last_seen = ? WHERE id = ?",
+            (iso(utcnow()), device["id"]),
+        )
+    else:
+        connection.execute(
+            "UPDATE devices SET last_seen = ?, recording_state = ? WHERE id = ?",
+            (iso(utcnow()), device_state(state).value, device["id"]),
+        )
     connection.commit()
     deadline = time.monotonic() + wait
     while True:
@@ -222,6 +255,40 @@ def device_commands(
         if commands or time.monotonic() >= deadline:
             return CommandsOut(commands=commands)
         time.sleep(0.25)
+
+
+class CommandRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    command: str
+
+
+@router.post("/{device_id}/command")
+def send_command(
+    device_id: int,
+    body: CommandRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+    connection=Depends(get_db),
+) -> dict[str, str]:
+    """Queue a recorder command from the dashboard.
+
+    The dashboard is a second producer of the same ``commands`` table
+    the Matrix bot writes: the device picks the row up on its next
+    ``GET /devices/commands`` long-poll and applies it to the recorder
+    (start/stop/pause/unpause — see ``CommandPoller.apply``). Queued
+    commands expire with the table's TTL, so one sent to an offline
+    device is dropped rather than firing when it comes back.
+    """
+    if body.command not in matrix_store.COMMANDS:
+        raise HTTPException(status_code=422, detail="unknown command")
+    row = connection.execute(
+        "SELECT id FROM devices WHERE id = ? AND user_id = ?",
+        (device_id, user["id"]),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="no such device")
+    matrix_store.enqueue_command_for_device(connection, device_id, body.command)
+    return {"queued": body.command}
 
 
 @router.post("/{device_id}/pairing-code", response_model=DeviceOut)

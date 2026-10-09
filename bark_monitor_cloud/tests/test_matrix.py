@@ -240,6 +240,10 @@ class TestCommands:
             "SELECT last_seen FROM devices WHERE id = ?", (setup["device"]["id"],)
         ).fetchone()["last_seen"]
         assert last_seen is not None
+        # The recent poll makes the device online for the dashboard;
+        # this poll reported no state, so the state is unknown.
+        listed = client.get("/devices", headers=setup["headers"]).json()
+        assert listed[0]["state"] == "unknown"
 
     def test_api_requires_device_token(self, client: TestClient) -> None:
         response = client.get("/devices/commands", params={"wait": 0})
@@ -257,6 +261,87 @@ class TestCommands:
             headers={"Authorization": f"Bearer {token}"},
         )
         assert response.json()["commands"] == ["pause"]
+
+    def test_dashboard_command_reaches_device_poll(
+        self, client: TestClient
+    ) -> None:
+        setup = _user_and_device(client)
+        token = _pair(client, setup["device"]["pairing_code"])
+        response = client.post(
+            f"/devices/{setup['device']['id']}/command",
+            json={"command": "start"},
+            headers=setup["headers"],
+        )
+        assert response.status_code == 200
+        assert response.json() == {"queued": "start"}
+        poll = client.get(
+            "/devices/commands",
+            params={"wait": 0},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert poll.json()["commands"] == ["start"]
+
+    def test_dashboard_command_requires_auth(self, client: TestClient) -> None:
+        setup = _user_and_device(client)
+        response = client.post(
+            f"/devices/{setup['device']['id']}/command",
+            json={"command": "start"},
+        )
+        assert response.status_code == 401
+
+    def test_dashboard_command_unknown_command_rejected(
+        self, client: TestClient
+    ) -> None:
+        setup = _user_and_device(client)
+        response = client.post(
+            f"/devices/{setup['device']['id']}/command",
+            json={"command": "explode"},
+            headers=setup["headers"],
+        )
+        assert response.status_code == 422
+
+    def test_dashboard_command_rejects_other_users_device(
+        self, client: TestClient
+    ) -> None:
+        setup = _user_and_device(client)
+        other = _user_and_device(client, "other@example.com")
+        response = client.post(
+            f"/devices/{setup['device']['id']}/command",
+            json={"command": "stop"},
+            headers=other["headers"],
+        )
+        assert response.status_code == 404
+
+    def test_reported_state_reaches_device_list(
+        self, client: TestClient
+    ) -> None:
+        setup = _user_and_device(client)
+        token = _pair(client, setup["device"]["pairing_code"])
+        poll = client.get(
+            "/devices/commands",
+            params={"wait": 0, "state": "recording"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert poll.status_code == 200
+        listed = client.get("/devices", headers=setup["headers"]).json()
+        assert listed[0]["state"] == "recording"
+
+    def test_unparseable_state_degrades_to_unknown(
+        self, client: TestClient
+    ) -> None:
+        # A state the server cannot parse must not fail the poll
+        # (command delivery keeps working): it reads back as unknown.
+        setup = _user_and_device(client)
+        token = _pair(client, setup["device"]["pairing_code"])
+        response = client.get(
+            "/devices/commands",
+            params={"wait": 0, "state": "exploded"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 200
+        assert response.json()["commands"] == []
+        listed = client.get("/devices", headers=setup["headers"]).json()
+        assert listed[0]["state"] == "unknown"
 
 
 class TestNotifications:

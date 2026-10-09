@@ -18,6 +18,13 @@ export interface DeviceOut {
   acked_event_id: number;
   audio_consent: boolean;
   location: string;
+  /**
+   * The machine's current state, from the device's command poller:
+   * recording | paused | stopped | offline (poller not heard from
+   * recently, commands cannot be delivered) | unknown (online but
+   * its recorder predates state reporting).
+   */
+  state: "recording" | "paused" | "stopped" | "offline" | "unknown";
 }
 
 export type DeviceIds = number[];
@@ -170,6 +177,20 @@ export const newPairingCode = (id: number): Promise<DeviceOut> =>
 
 export const unpairDevice = (id: number): Promise<DeviceOut> =>
   request<DeviceOut>(`/devices/${id}/unpair`, { method: "POST" });
+
+// Recorder control: queued server-side, applied by the device on its
+// next long-poll (the same queue the Matrix bot writes to).
+export type DeviceCommand = "start" | "stop" | "pause" | "unpause";
+
+export const sendDeviceCommand = (
+  id: number,
+  command: DeviceCommand
+): Promise<{ queued: string }> =>
+  request<{ queued: string }>(`/devices/${id}/command`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ command }),
+  });
 
 export interface MatrixStatus {
   configured: boolean;

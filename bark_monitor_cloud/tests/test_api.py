@@ -133,6 +133,13 @@ class TestDevices:
         assert len(devices) == 1
         assert devices[0]["name"] == "Living room"
 
+    def test_device_state_defaults_offline(self, client: TestClient) -> None:
+        # The command poller is what writes last_seen: a device that
+        # has never polled (or polled long ago) is offline.
+        pair = _pair(client)
+        devices = client.get("/devices", headers=pair["headers"]).json()
+        assert devices[0]["state"] == "offline"
+
     def test_create_with_location_and_audio(self, client: TestClient) -> None:
         headers = _auth_headers(client, "owner@example.com")
         created = client.post(
