@@ -1340,6 +1340,17 @@ python -m bark_monitor_cloud.scripts.serve 0.0.0.0 8080  # custom host/port
 for PaaS deploys), and <code>BARK_CLOUD_PORT</code> — from <code>.env</code> like the rest of
 the settings — sets it too (a CLI argument wins over both).
 <code>uvicorn bark_monitor_cloud.main:app</code> works too.</p>
+<p>On a fresh clone that startup prints no errors but every non-API path
+— <code>/</code> included — answers <code>{"detail":"Not Found"}</code>: <code>uv sync</code> installs
+only the Python side. The web UI is the Vite build output in
+<code>bark_monitor_cloud/dashboard/dist/</code>, which is not checked in (CI
+builds it). Until you build it, the API serves alone:</p>
+<pre><code class="language-bash">cd bark_monitor_cloud/dashboard
+npm ci &amp;&amp; npm run build
+</code></pre>
+<p>Restart the server afterwards and <code>/</code> serves the dashboard. The API is
+reachable either way — <code>GET /health</code> returns <code>{"status":"ok"}</code> — which
+tells you a 404 on <code>/</code> is a missing UI build, not a broken server.</p>
 <h3 id="changing-ports">Changing ports</h3>
 <p>The backend port, four ways (all equivalent):</p>
 <pre><code class="language-bash">python -m bark_monitor_cloud.scripts.serve 127.0.0.1 8001   # positional [host] [port]
