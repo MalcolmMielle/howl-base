@@ -1337,11 +1337,14 @@ python -m bark_monitor_cloud.scripts.serve            # serves 127.0.0.1:8000
 python -m bark_monitor_cloud.scripts.serve 0.0.0.0 8080  # custom host/port
 </code></pre>
 <p>The <code>PORT</code> environment variable is honoured as the default port (handy
-for PaaS deploys). <code>uvicorn bark_monitor_cloud.main:app</code> works too.</p>
+for PaaS deploys), and <code>BARK_CLOUD_PORT</code> — from <code>.env</code> like the rest of
+the settings — sets it too (a CLI argument wins over both).
+<code>uvicorn bark_monitor_cloud.main:app</code> works too.</p>
 <h3 id="changing-ports">Changing ports</h3>
-<p>The backend port, three ways (all equivalent):</p>
+<p>The backend port, four ways (all equivalent):</p>
 <pre><code class="language-bash">python -m bark_monitor_cloud.scripts.serve 127.0.0.1 8001   # positional [host] [port]
 PORT=8001 python -m bark_monitor_cloud.scripts.serve         # env var
+BARK_CLOUD_PORT=8001  # in bark_monitor_cloud/.env
 uvicorn bark_monitor_cloud.main:app --port 8001  # uvicorn's own flag
 </code></pre>
 <p>While hacking on the dashboard (<code>npm run dev</code>), the frontend and the
@@ -1396,6 +1399,11 @@ port — often a leftover server. Find it with <code>ss -tlnp | grep :8000</code
 <td><code>BARK_CLOUD_BASE_URL</code></td>
 <td>Origin for links in emails</td>
 <td>unset: request host</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_PORT</code></td>
+<td>Port <code>serve.py</code> listens on (its CLI argument and the <code>PORT</code> env var win)</td>
+<td><code>8000</code></td>
 </tr>
 <tr>
 <td><code>BARK_CLOUD_FORWARDED_ALLOW_IPS</code></td>
