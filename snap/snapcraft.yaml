@@ -52,31 +52,44 @@ parts:
     plugin: python
     build-packages: [curl, portaudio19-dev] # necessary at build time
     build-environment:
+      # --frozen: the snap installs exactly uv.lock, the same resolution the
+      # tests and CI use (uv sync from .python-version 3.12)
       - UV_FROZEN: "true"
       - UV_PROJECT_ENVIRONMENT: $CRAFT_PART_INSTALL
-      # python-olm (nio-bot e2ee) builds from source on 3.14 with a
-      # cmake_minimum_required older than CMake 4's cutoff
-      - CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     source: .
     override-build: |
       # CI containers have no snapd, so build-snaps can't provide uv: install
       # the standalone binary into the part workspace instead.
       curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$CRAFT_PART_BUILD_WORK/.uv-bin" sh
       export PATH="$CRAFT_PART_BUILD_WORK/.uv-bin:$PATH"
+      #
       # core26 has no Python in the base, so provision uv's relocatable CPython
-      # into the payload. The python plugin then links the venv against the
-      # bundled usr/bin/python3.14.
-      uv python install 3.14 --install-dir "$CRAFT_PART_INSTALL/python"
+      # into the payload. 3.12 matches .python-version, the CI tests and the
+      # Docker runtime image - the snap ships the interpreter the tests run
+      # on. The python plugin then links the venv against the bundled
+      # usr/bin/python3.12.
+      uv python install 3.12 --install-dir "$CRAFT_PART_INSTALL/python"
       mkdir -p "$CRAFT_PART_INSTALL/usr"
       cp -a "$CRAFT_PART_INSTALL/python/"*/. "$CRAFT_PART_INSTALL/usr/"
       rm -rf "$CRAFT_PART_INSTALL/python"
+      #
       # snapd puts usr/bin ahead of bin on PATH: the payload interpreter must
       # not expose a `python3`/`python` name that shadows the venv interpreter.
-      # The real binary (`python3.14`), which the venv symlinks to, stays.
+      # The real binary (`python3.12`), which the venv symlinks to, stays.
       rm -f "$CRAFT_PART_INSTALL/usr/bin/python3" "$CRAFT_PART_INSTALL/usr/bin/python"
-      uv venv --relocatable --allow-existing --python "$CRAFT_PART_INSTALL/usr/bin/python3.14" $CRAFT_PART_INSTALL # add the installed files at the correct place
-      uv sync --no-dev --no-editable --python "$CRAFT_PART_INSTALL/usr/bin/python3.14" # includes ai-edge-litert: the snap records barks
+      uv venv --relocatable --allow-existing --python "$CRAFT_PART_INSTALL/usr/bin/python3.12" $CRAFT_PART_INSTALL # add the installed files at the correct place
+      uv sync --frozen --no-dev --no-editable --python "$CRAFT_PART_INSTALL/usr/bin/python3.12" # includes ai-edge-litert: the snap records barks
       craftctl default # links the venv interpreter and shebangs to the payload python
+      #
+      # craftctl's implicit `python3 -m venv` re-run over the existing uv venv
+      # leaves uv's absolute bin/python (-> /root/parts/.../usr/bin/python3.12)
+      # in place - the store rejects external symlinks - and drops aliases for
+      # the build environment's 3.14 (bin/python3.14 and the "pi" joke,
+      # bin/𝜋thon) next to the 3.12 payload. Recreate the interpreter links
+      # relative to the payload python and drop the strays.
+      rm -f "$CRAFT_PART_INSTALL/bin/python" "$CRAFT_PART_INSTALL/bin/python3.12" "$CRAFT_PART_INSTALL/bin/python3.14" "$CRAFT_PART_INSTALL/bin/"*thon
+      ln -s ../usr/bin/python3.12 "$CRAFT_PART_INSTALL/bin/python"
+      ln -s ../usr/bin/python3.12 "$CRAFT_PART_INSTALL/bin/python3.12"
     stage-packages:
       - libportaudio2  # necessary at runtime, pip is not managing non python deps
 
