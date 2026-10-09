@@ -1332,6 +1332,7 @@ charts, and the paired devices. See the dashboard README in
 <p>The server is a small FastAPI app (package <code>bark-monitor-cloud</code>). To
 try it locally:</p>
 <pre><code class="language-bash">uv sync --package bark-monitor-cloud
+source .venv/bin/activate
 python -m bark_monitor_cloud.scripts.serve            # serves 127.0.0.1:8000
 python -m bark_monitor_cloud.scripts.serve 0.0.0.0 8080  # custom host/port
 </code></pre>
