@@ -47,6 +47,7 @@ from dataclasses import dataclass
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from subprocess import run
 from urllib.parse import parse_qs, urlsplit
 
 import tyro
@@ -75,6 +76,69 @@ button { margin-top: 1.25rem; padding: 0.5rem 1.25rem; font-size: 1rem;
 """
 
 
+AUDIO_PLUGS = ("alsa", "audio-record")
+"""Snap plugs the recording service needs: ``alsa`` for the raw devices
+(the daemon records without a session sound server), ``audio-record``
+for the audio interfaces. Neither auto-connects — the store must grant
+auto-connection, or the user connects them by hand."""
+
+
+def disconnected_audio_plugs() -> list[str]:
+    """Names of the snap audio plugs that are not connected.
+
+    Empty when not under snap (pip, docker, a dev venv) or when every
+    plug answers connected. ``snapctl is-connected`` exits nonzero for
+    a disconnected plug; it only exists inside a snap run, guarded by
+    ``SNAP_NAME``.
+    """
+    if "SNAP_NAME" not in os.environ:
+        return []
+    missing = []
+    for plug in AUDIO_PLUGS:
+        result = run(
+            ["snapctl", "is-connected", plug], capture_output=True
+        )
+        if result.returncode != 0:
+            missing.append(plug)
+    return missing
+
+
+def audio_access_warning() -> str | None:
+    """A human-readable warning line for the service logs, or None."""
+    missing = disconnected_audio_plugs()
+    if not missing:
+        return None
+    snap = os.environ.get("SNAP_NAME", "bark-monitor")
+    commands = " ".join(f"sudo snap connect {snap}:{plug}" for plug in missing)
+    return (
+        "The microphone is not accessible yet: connect the audio "
+        f"interfaces on this device with `{commands}`, then restart the "
+        f"service (`sudo snap restart {snap}.bark-monitor-cloud-record`)."
+    )
+
+
+def _audio_access_html() -> str:
+    """The wizard-page block telling the user to connect the plugs."""
+    missing = disconnected_audio_plugs()
+    if not missing:
+        return ""
+    snap = os.environ.get("SNAP_NAME", "bark-monitor")
+    lines = "".join(
+        f"<code>snap connect {snap}:{escape(plug)}</code><br>" for plug in missing
+    )
+    restart = f"<code>snap restart {snap}.bark-monitor-cloud-record</code>"
+    return f"""
+<div class="card" style="margin-top:1rem; border-color:#b3261e;">
+  <p class='error'><strong>Microphone access is not enabled yet.</strong>
+  Until it is, recording cannot find the microphone. Run, on this
+  device (SSH or a terminal):</p>
+  <p>sudo {lines}</p>
+  <p class='fine'>Then <b>sudo {restart}</b> — recording starts by
+  itself, no other setup needed.</p>
+</div>
+"""
+
+
 def _page(body: str) -> bytes:
     html = (
         "<!DOCTYPE html><html><head><meta charset='utf-8'>"
@@ -100,7 +164,7 @@ def form_page(action: str, error: str | None = None) -> bytes:
     <button type="submit">Next</button>
   </form>
 </div>
-<p class="fine">The code works once and expires in 60 minutes.</p>
+{_audio_access_html()}<p class="fine">The code works once and expires in 60 minutes.</p>
 """
     return _page(body)
 

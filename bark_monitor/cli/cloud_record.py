@@ -31,6 +31,7 @@ from bark_monitor import logger
 from bark_monitor.cli.build_sync import build_sync_service
 from bark_monitor.cli.cloud_pair_gui import (
     WIZARD_LAN_PORT,
+    audio_access_warning,
     run_paired_server,
     run_wizard,
 )
@@ -126,6 +127,14 @@ def main() -> None:
     # Headless entry point: without this, only WARNING+ ever reaches the
     # console and "Recording started"/"detected <label>" stay invisible.
     logging.basicConfig(level=logging.INFO)
+
+    # The snap's audio interfaces do not auto-connect: a headless user
+    # who installs and pairs without them gets a service that cannot
+    # find the microphone. The exact fix belongs in the logs, not in a
+    # support page.
+    plug_warning = audio_access_warning()
+    if plug_warning is not None:
+        logger.warning(plug_warning)
 
     parameters, config_path = load_or_bootstrap_parameters()
     recorder: YamnetRecorder | None = None

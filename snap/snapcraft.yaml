@@ -10,9 +10,6 @@ platforms:
   amd64:
   arm64:
 
-environment:
-  ALWAYS_USE_PULSEAUDIO: '1'
-
 layout:
   /usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/alsa-lib:
     bind: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/alsa-lib
@@ -47,6 +44,34 @@ parts:
       - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libvorbis*
       - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/pulseaudio
 
+  # The archive's libportaudio2 ships a native PulseAudio host API. When it
+  # cannot connect to a sound server it fails Pa_Initialize outright
+  # (pa_front.c bails on any host initializer error — PortAudio#900), so
+  # the always-on recording service has NO devices at boot, before login:
+  # no user session means no PulseAudio/PipeWire socket. Build PortAudio
+  # with the ALSA host only instead. Nothing is lost:
+  # - desktop apps still reach the session sound server, through the
+  #   alsa-mixin's asound.conf (ALSA's pulse plugin);
+  # - the daemon records raw ALSA (stock staged config: default -> plughw);
+  #   the recorder adapts device and sample rate when the default device
+  #   cannot do 16 kHz mono.
+  portaudio:
+    plugin: cmake
+    source: https://github.com/PortAudio/portaudio.git
+    # master: the PA_USE_PULSEAUDIO option does not exist in the last
+    # release tag (v19.7.0); pinned commit verified on amd64.
+    source-commit: d71746635dae088c5d7c808d5f29f0b939458739
+    cmake-parameters:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DPA_BUILD_SHARED_LIBS=ON
+      - -DPA_BUILD_TESTS=OFF
+      - -DPA_BUILD_EXAMPLES=OFF
+      - -DPA_USE_ALSA=ON
+      - -DPA_USE_JACK=OFF
+      - -DPA_USE_PULSEAUDIO=OFF
+    build-packages:
+      - libasound2-dev
+
   # core26 ships no Python: strictly-confined snaps must pack their own
   # interpreter. The canonical structure is a dedicated runtime part the app
   # part builds against. Ubuntu 26.04's archive only carries python3.14, so
@@ -68,14 +93,20 @@ parts:
       rm -f "$CRAFT_PART_INSTALL/usr/bin/python3" "$CRAFT_PART_INSTALL/usr/bin/python"
 
   bark-monitor:
-    after: [ alsa-mixin, python-runtime ]
+    after: [ alsa-mixin, python-runtime, portaudio ]
     plugin: python
-    build-packages: [curl, portaudio19-dev] # necessary at build time
+    # portaudio comes from the portaudio part above (no portaudio19-dev /
+    # libportaudio2: the archive build cannot record without a session)
+    build-packages: [curl] # necessary at build time
     build-environment:
       # --frozen: the snap installs exactly uv.lock, the same resolution the
       # tests and CI use (uv sync from .python-version 3.12)
       - UV_FROZEN: "true"
       - UV_PROJECT_ENVIRONMENT: $CRAFT_PART_INSTALL
+      # build pyaudio against the staged ALSA-only portaudio (the cmake
+      # plugin installs into $CRAFT_PART_INSTALL/usr)
+      - CPATH: $CRAFT_STAGE/usr/include
+      - LDFLAGS: -L$CRAFT_STAGE/usr/lib
     source: .
     override-build: |
       # CI containers have no snapd, so build-snaps can't provide uv: install
@@ -98,9 +129,8 @@ parts:
       rm -f "$CRAFT_PART_INSTALL/bin/python" "$CRAFT_PART_INSTALL/bin/python3.12" "$CRAFT_PART_INSTALL/bin/python3.14" "$CRAFT_PART_INSTALL/bin/"*thon
       ln -s ../usr/bin/python3.12 "$CRAFT_PART_INSTALL/bin/python"
       ln -s ../usr/bin/python3.12 "$CRAFT_PART_INSTALL/bin/python3.12"
-    stage-packages:
-      - libportaudio2  # necessary at runtime, pip is not managing non python deps
-
+    # no libportaudio2 stage-package: the portaudio part provides the
+    # runtime library (see its comment for why the archive build is unusable)
 
 
 apps:
@@ -109,6 +139,10 @@ apps:
     # the alsa-mixin command chain routes ALSA through PulseAudio and puts
     # the staged pulse libs (libpulsecommon) on the loader path
     command-chain: [snap/command-chain/alsa-launch]
+    # interactive use has a user session, so the session's PulseAudio/
+    # PipeWire daemon exists and the pulse route works
+    environment:
+      ALWAYS_USE_PULSEAUDIO: '1'
     plugs:
       - alsa
       - audio-playback
@@ -119,6 +153,8 @@ apps:
   bark-monitor-lite:
     command: bin/bark-monitor-lite
     command-chain: [snap/command-chain/alsa-launch]
+    environment:
+      ALWAYS_USE_PULSEAUDIO: '1'
     plugs:
       - alsa
       - audio-playback
@@ -147,7 +183,13 @@ apps:
     # interactive step of the setup.
     daemon: simple
     restart-condition: always
-    command-chain: [snap/command-chain/alsa-launch]
+    # No alsa-launch command chain: the service runs at boot as root,
+    # outside any user session, where no PulseAudio/PipeWire server exists
+    # to route through. The stock staged ALSA config makes the default
+    # device raw hardware (plughw), and the recorder adapts device and
+    # rate to whatever capture hardware it finds. (alsa-launch's
+    # non-pulse branch also shows an interactive prompt a service cannot
+    # answer, and its pulse branch cannot work without a session.)
     plugs:
       - alsa
       - audio-playback
