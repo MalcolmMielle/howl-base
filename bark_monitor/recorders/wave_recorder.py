@@ -129,6 +129,10 @@ class WaveRecorder(BaseRecorder):
         return np.frombuffer(raw, dtype=np.int16)
 
     def _analyse_waveform(self, waveform: np.ndarray) -> None:
+        # The microphone may capture at its native rate instead of the
+        # configured 16 kHz (a headless daemon has no sound server to
+        # convert rates); the model always expects 16 kHz.
+        _, waveform = WaveRecorder.ensure_sample_rate(self._fs, waveform)
         label = self._detect_waveform(waveform)
         self._bark_logger.info("detected " + label)
 
