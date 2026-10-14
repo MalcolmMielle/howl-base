@@ -4,28 +4,36 @@
 
 [![Get it from the Snap Store](https://snapcraft.io/static/images/badges/en/snap-store-black.svg)](https://snapcraft.io/bark-monitor)
 
-When using the snape make sure to plug all the connection or the microphone won't be found.
-List all connections with:
+Make sure the audio interfaces are connected or the microphone won't be
+found — neither connects automatically. List all connections with:
 
 ```bash
 snap connections bark-monitor
 ```
 
-connect them with:
-
-```bash
-sudo snap connect bark-monitor:XXX
-```
-
-This should connect them all:
+and connect the audio ones with:
 
 ```bash
 sudo snap connect bark-monitor:alsa
-sudo snap connect bark-monitor:pulseaudio
 sudo snap connect bark-monitor:audio-record
+sudo snap connect bark-monitor:pulseaudio
 ```
 
 The `network` and `home` interfaces connect automatically.
+
+> **Which plug matters where.** The cloud recording service
+> (`bark-monitor-cloud-record`) records straight from the ALSA devices,
+> so `alsa` and `audio-record` are the ones it needs — recording starts
+> at boot, before anyone logs in, with no sound server involved. The
+> interactive commands (`bark-monitor`, `bark-monitor-lite`) go through
+> your desktop's PulseAudio/PipeWire session, so `pulseaudio` matters
+> for them. When a plug is missing, the pairing wizard's page shows the
+> exact `snap connect` commands to run — and so does the service log
+> (`snap logs bark-monitor.bark-monitor-cloud-record`).
+
+> If the microphone cannot record at the configured 16 kHz, the
+> recorder captures at the rate the hardware supports and resamples
+> for bark detection — nothing to configure.
 
 ## Snap commands
 

@@ -33,6 +33,11 @@ parts:
       # gnome-3-34 extension for core18 provides.
       - etc/asound.conf
       - snap/command-chain/alsa-launch
+      # the stock ALSA config: the daemon records through raw ALSA and
+      # needs it (default -> plughw); the layout below bind-mounts it
+      # to /usr/share/alsa inside the sandbox. It used to sneak in with
+      # the bark-monitor part's libportaudio2 stage-package.
+      - usr/share/alsa
       - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/alsa-lib
       - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libasound*
       - usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libdnsfile*
@@ -62,6 +67,9 @@ parts:
     # release tag (v19.7.0); pinned commit verified on amd64.
     source-commit: d71746635dae088c5d7c808d5f29f0b939458739
     cmake-parameters:
+      # /usr, not CMake's /usr/local default: snapd's runtime
+      # LD_LIBRARY_PATH covers $SNAP/usr/lib but not $SNAP/usr/local/lib
+      - -DCMAKE_INSTALL_PREFIX=/usr
       - -DCMAKE_BUILD_TYPE=Release
       - -DPA_BUILD_SHARED_LIBS=ON
       - -DPA_BUILD_TESTS=OFF
@@ -71,6 +79,14 @@ parts:
       - -DPA_USE_PULSEAUDIO=OFF
     build-packages:
       - libasound2-dev
+    prime:
+      # headers, cmake and pkg-config files are build-time only (the lib
+      # itself lands in the multiarch dir via GNUInstallDirs)
+      - -usr/include/portaudio.h
+      - -usr/include/pa_linux_alsa.h
+      - -usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/cmake/portaudio
+      - -usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/pkgconfig/portaudio-2.0.pc
+      - -usr/share/doc/PortAudio
 
   # core26 ships no Python: strictly-confined snaps must pack their own
   # interpreter. The canonical structure is a dedicated runtime part the app
@@ -103,10 +119,11 @@ parts:
       # tests and CI use (uv sync from .python-version 3.12)
       - UV_FROZEN: "true"
       - UV_PROJECT_ENVIRONMENT: $CRAFT_PART_INSTALL
-      # build pyaudio against the staged ALSA-only portaudio (the cmake
-      # plugin installs into $CRAFT_PART_INSTALL/usr)
+      # build pyaudio against the staged ALSA-only portaudio. On a
+      # Debian-family build host GNUInstallDirs puts the lib in the
+      # multiarch dir, headers in usr/include
       - CPATH: $CRAFT_STAGE/usr/include
-      - LDFLAGS: -L$CRAFT_STAGE/usr/lib
+      - LDFLAGS: -L$CRAFT_STAGE/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR
     source: .
     override-build: |
       # CI containers have no snapd, so build-snaps can't provide uv: install
