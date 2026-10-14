@@ -1,5 +1,6 @@
 import os
 import socket
+import subprocess
 import threading
 import time
 import unittest
@@ -606,6 +607,65 @@ class TestRunPairedServer(unittest.TestCase):
                 port=port,
             )
         self.assertIsNone(server)
+
+
+class _FakeSnapctl:
+    """``snapctl is-connected`` stand-in: connected plugs listed in
+    ``connected``."""
+
+    def __init__(self, connected: list[str]) -> None:
+        self.connected = connected
+        self.calls: list[str] = []
+
+    def __call__(self, command, **kwargs):
+        plug = command[2]
+        self.calls.append(plug)
+        code = 0 if plug in self.connected else 1
+        return subprocess.CompletedProcess(command, code, b"", b"")
+
+
+class TestAudioPlugStatus(unittest.TestCase):
+    """The wizard warns about disconnected snap audio interfaces —
+    neither ``alsa`` nor ``audio-record`` auto-connects, and without
+    them the recording service finds no microphone."""
+
+    def test_not_under_snap_reports_nothing(self) -> None:
+        # pip install / docker / a dev venv: no snapctl to consult.
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(cloud_pair_gui.disconnected_audio_plugs(), [])
+            self.assertIsNone(cloud_pair_gui.audio_access_warning())
+            self.assertNotIn("Microphone", cloud_pair_gui.form_page("/").decode())
+
+    def test_connected_plugs_report_nothing(self) -> None:
+        snapctl = _FakeSnapctl(connected=list(cloud_pair_gui.AUDIO_PLUGS))
+        with (
+            patch.dict(os.environ, {"SNAP_NAME": "bark-monitor"}),
+            patch.object(cloud_pair_gui, "run", snapctl),
+        ):
+            self.assertEqual(cloud_pair_gui.disconnected_audio_plugs(), [])
+            self.assertIsNone(cloud_pair_gui.audio_access_warning())
+
+    def test_disconnected_plug_warns_with_the_command(self) -> None:
+        snapctl = _FakeSnapctl(connected=["audio-record"])
+        with (
+            patch.dict(os.environ, {"SNAP_NAME": "bark-monitor"}),
+            patch.object(cloud_pair_gui, "run", snapctl),
+        ):
+            self.assertEqual(cloud_pair_gui.disconnected_audio_plugs(), ["alsa"])
+            warning = cloud_pair_gui.audio_access_warning()
+            self.assertIn("sudo snap connect bark-monitor:alsa", warning)
+            self.assertIn("snap restart bark-monitor.bark-monitor-cloud-record", warning)
+
+    def test_wizard_page_shows_the_connect_command(self) -> None:
+        snapctl = _FakeSnapctl(connected=[])
+        with (
+            patch.dict(os.environ, {"SNAP_NAME": "bark-monitor"}),
+            patch.object(cloud_pair_gui, "run", snapctl),
+        ):
+            html = cloud_pair_gui.form_page("/").decode()
+        self.assertIn("Microphone access is not enabled yet", html)
+        self.assertIn("snap connect bark-monitor:alsa", html)
+        self.assertIn("snap connect bark-monitor:audio-record", html)
 
 
 if __name__ == "__main__":
