@@ -11,7 +11,7 @@ on:
 jobs:
   docs:
     name: Build and publish the documentation
-    runs-on: codeberg-tiny-lazy
+    runs-on: node-22
     container:
       image: ghcr.io/catthehacker/ubuntu:act-latest
     steps:

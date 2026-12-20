@@ -7,7 +7,7 @@ on:
 jobs:
   test:
     name: Publish to Pypi
-    runs-on: codeberg-small-lazy
+    runs-on: node-22
     container:
       image: ghcr.io/catthehacker/ubuntu:act-latest
     steps:
