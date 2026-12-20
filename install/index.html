@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -29,10 +29,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -51,7 +51,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -984,19 +984,30 @@
 <h1 id="install">Install</h1>
 <h2 id="snap">Snap</h2>
 <p><a href="https://snapcraft.io/bark-monitor"><img alt="Get it from the Snap Store" src="https://snapcraft.io/static/images/badges/en/snap-store-black.svg" /></a></p>
-<p>When using the snape make sure to plug all the connection or the microphone won't be found.
-List all connections with:</p>
+<p>Make sure the audio interfaces are connected or the microphone won't be
+found — neither connects automatically. List all connections with:</p>
 <pre><code class="language-bash">snap connections bark-monitor
 </code></pre>
-<p>connect them with:</p>
-<pre><code class="language-bash">sudo snap connect bark-monitor:XXX
-</code></pre>
-<p>This should connect them all:</p>
+<p>and connect the audio ones with:</p>
 <pre><code class="language-bash">sudo snap connect bark-monitor:alsa
-sudo snap connect bark-monitor:pulseaudio
 sudo snap connect bark-monitor:audio-record
+sudo snap connect bark-monitor:pulseaudio
 </code></pre>
 <p>The <code>network</code> and <code>home</code> interfaces connect automatically.</p>
+<blockquote>
+<p><strong>Which plug matters where.</strong> The cloud recording service
+(<code>bark-monitor-cloud-record</code>) records straight from the ALSA devices,
+so <code>alsa</code> and <code>audio-record</code> are the ones it needs — recording starts
+at boot, before anyone logs in, with no sound server involved. The
+interactive commands (<code>bark-monitor</code>, <code>bark-monitor-lite</code>) go through
+your desktop's PulseAudio/PipeWire session, so <code>pulseaudio</code> matters
+for them. When a plug is missing, the pairing wizard's page shows the
+exact <code>snap connect</code> commands to run — and so does the service log
+(<code>snap logs bark-monitor.bark-monitor-cloud-record</code>).</p>
+<p>If the microphone cannot record at the configured 16 kHz, the
+recorder captures at the rate the hardware supports and resamples
+for bark detection — nothing to configure.</p>
+</blockquote>
 <h2 id="snap-commands">Snap commands</h2>
 <p>The snap ships the full command set. Commands other than <code>bark-monitor</code>
 are prefixed with the snap name:</p>
@@ -1121,10 +1132,10 @@ documentation dependencies.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
