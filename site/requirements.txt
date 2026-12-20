@@ -1,0 +1,4 @@
+# Pinned so the pre-commit hook and CI produce byte-identical builds —
+# the CI freshness check diffs the committed site/ against a fresh build.
+mkdocs==1.6.1
+mkdocs-material==9.8.3

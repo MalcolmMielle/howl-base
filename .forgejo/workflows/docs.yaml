@@ -1,4 +1,4 @@
-name: Publish docs
+name: Docs
 
 on:
   push:
@@ -6,31 +6,19 @@ on:
     paths:
       - "docs/**"
       - "mkdocs.yml"
+      - "site/**"
   workflow_dispatch:
 
 jobs:
   docs:
-    name: Build and publish the documentation
+    name: Check the docs build and that site/ is up to date
     runs-on: node-22
     container:
       image: ghcr.io/catthehacker/ubuntu:act-latest
     steps:
-      - uses: https://code.forgejo.org/actions/setup-node@v4
-        with:
-          node-version: 24
-
       - uses: https://code.forgejo.org/actions/checkout@v4
         with:
           fetch-depth: 1
-
-      # The pages branch is checked out separately: the checkout action
-      # persists the token's credentials so the push at the end needs no
-      # manual authentication.
-      - uses: https://code.forgejo.org/actions/checkout@v4
-        with:
-          ref: pages
-          fetch-depth: 1
-          path: deploy
 
       - name: Install uv
         uses: https://github.com/astral-sh/setup-uv@v6
@@ -40,26 +28,20 @@ jobs:
           cache-dependency-glob: "uv.lock"
           github-token: ${{ secrets.GITHUBAUTH }}
 
-      - name: Build the docs
-        # uvx keeps the build isolated: installing the project itself would
-        # pull in pyaudio (portaudio headers) and other heavy runtime deps.
+      # The static site is committed by the local pre-commit hook
+      # (.githooks/pre-commit), never by this workflow: main only moves
+      # when a human pushes. This job is a pure check.
+      - name: Build the docs (strict) and verify site/ is up to date
+        # Pinned versions (docs/requirements.txt) make the build
+        # reproducible, so the diff against the committed site/ is
+        # meaningful. Building into a scratch dir leaves the checked-out
+        # site/ untouched for the comparison.
         run: |
-          uvx --with mkdocs-material mkdocs build
-
-      - name: Publish to the pages branch
-        # Codeberg pages serve the *root* of the pages branch. The doc
-        # sources now live in main: the branch is fully overwritten with
-        # the fresh build so no stale page lingers.
-        run: |
-          find deploy -mindepth 1 -maxdepth 1 -not -name '.git' -exec rm -rf {} +
-          cp -r site/* deploy/
-          cd deploy
-          git config user.name "forgejo-action[bot]"
-          git config user.email "MalcolmMielle@noreply.codeberg.org"
-          git add -A
-          git commit --allow-empty \
-            -m "Auto-commit by Action #$FORGEJO_RUN_NUMBER" \
-            -m "Build from $FORGEJO_SHA"
-          # The checkout action leaves the clone on a detached HEAD: push
-          # the commit to the pages branch explicitly.
-          git push origin HEAD:pages
+          export NO_MKDOCS_2_WARNING=1
+          uvx --with-requirements docs/requirements.txt mkdocs build --strict -d /tmp/fresh-site
+          if diff -r site /tmp/fresh-site; then
+            echo "site/ is up to date with the docs sources."
+          else
+            echo "::error::site/ is stale or missing. Commit with the pre-commit hook enabled (git config core.hooksPath .githooks) so the rebuilt site rides along in the commit."
+            exit 1
+          fi

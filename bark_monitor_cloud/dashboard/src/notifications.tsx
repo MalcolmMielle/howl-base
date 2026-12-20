@@ -320,7 +320,7 @@ export function Notifications({
         <p className="fine">
           This server runs without the Matrix bot. Contact the operator,
           or use the device-side bot from the{" "}
-          <a href="https://malcolmmielle.codeberg.page/bark_monitor/@pages/matrix_bot/">
+          <a href="https://docs.howlbase.miellelabs.ch/matrix_bot/">
             documentation
           </a>
           .

@@ -181,7 +181,7 @@ export function Shell({ auth, view, me, children }: ShellProps): ReactNode {
       <footer className="footer">
         <span>
           Open source (AGPL) ·{" "}
-          <a href="https://codeberg.org/MalcolmMielle/bark_monitor">codeberg</a>
+          <a href="https://forge.mielle.dev/MielleLabs/howl-base">repo</a>
         </span>
       </footer>
     </div>

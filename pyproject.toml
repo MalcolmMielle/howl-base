@@ -60,8 +60,8 @@ bark-monitor-cloud-pair = "bark_monitor.cli.cloud_pair:main"
 bark-monitor-cloud-pair-gui = "bark_monitor.cli.cloud_pair_gui:main"
 bark-monitor-cloud-record = "bark_monitor.cli.cloud_record:main"
 [project.urls]
-repository = "https://codeberg.org/MalcolmMielle/bark_monitor"
-documentation = "https://malcolmmielle.codeberg.page/bark_monitor/@pages/"
+repository = "https://forge.mielle.dev/MielleLabs/howl-base"
+documentation = "https://docs.howlbase.miellelabs.ch/"
 
 [dependency-groups]
 dev = ["ruff>=0.8.6"]

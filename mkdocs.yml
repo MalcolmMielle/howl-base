@@ -1,5 +1,5 @@
 site_name: Bark monitor
-site_url: https://malcolmmielle.codeberg.page/bark_monitor/@pages
+site_url: https://docs.howlbase.miellelabs.ch/
 nav:
     - Home: index.md
     - Install:
@@ -24,5 +24,5 @@ theme:
   icon:
     logo: material/dog
 
-repo_url: https://codeberg.org/MalcolmMielle/bark_monitor
-repo_name: MalcolmMielle/bark_monitor
+repo_url: https://forge.mielle.dev/MielleLabs/howl-base
+repo_name: MielleLabs/howl-base

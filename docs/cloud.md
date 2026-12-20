@@ -227,7 +227,7 @@ arrives by email and the dashboard says so.
 The dashboard itself is a separate Vite dev server while hacking on the
 UI (`npm run dev` inside `bark_monitor_cloud/dashboard/`, proxying API calls to the
 backend) — ports and the proxy target are covered in
-[the dashboard README](https://codeberg.org/MalcolmMielle/bark_monitor/src/branch/main/bark_monitor_cloud/dashboard/README.md#develop).
+[the dashboard README](https://forge.mielle.dev/MielleLabs/howl-base/src/branch/main/bark_monitor_cloud/dashboard/README.md#develop).
 
 ### Secrets and sessions
 

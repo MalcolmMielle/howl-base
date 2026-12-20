@@ -1,0 +1,27 @@
+#!/bin/sh
+# Rebuild the static docs site when docs sources are committed, so the
+# site/ directory riding along in the same commit is never stale.
+# CI only *checks* the result (strict build + freshness diff), which
+# catches pushes that bypassed this hook (web UI, --no-verify, clones
+# without it).
+#
+# Enable once per clone with:  git config core.hooksPath .githooks
+set -e
+
+# Only rebuild when this commit actually touches the docs sources.
+if ! git diff --cached --name-only | grep -Eq '^(docs/|mkdocs\.yml$)'; then
+    exit 0
+fi
+
+if ! command -v uvx >/dev/null 2>&1; then
+    echo "pre-commit: uvx not found - skipping site/ rebuild (CI will flag a stale site/)." >&2
+    exit 0
+fi
+
+echo "pre-commit: docs sources changed - rebuilding site/ ..."
+NO_MKDOCS_2_WARNING=1 uvx --with-requirements docs/requirements.txt mkdocs build
+
+# site/ is gitignored so that `git add -A` never sweeps in stray local
+# builds; this force-add of the fresh build is deliberate.
+git add -f site/
+echo "pre-commit: site/ rebuilt and staged."

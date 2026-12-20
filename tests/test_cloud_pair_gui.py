@@ -450,7 +450,9 @@ class TestSnapMenuLaunch(unittest.TestCase):
             (base / "pairing-url.txt").write_text(
                 "http://127.0.0.1:4242/tok/\nhttp://192.168.1.5:4242/tok/\n"
             )
-            with patch.dict(os.environ, {"SNAP_NAME": "bark-monitor", "SNAP_COMMON": str(base)}):
+            with patch.dict(
+                os.environ, {"SNAP_NAME": "bark-monitor", "SNAP_COMMON": str(base)}
+            ):
                 with patch.object(cloud_pair_gui.webbrowser, "open") as browser:
                     cloud_pair_gui.main()
             # First line: localhost, the machine the menu was clicked on.
@@ -465,14 +467,18 @@ class TestSnapMenuLaunch(unittest.TestCase):
                 server_url="https://cloud.example.com", device_token="tok123"
             )
             saved.save(config_path)
-            with patch.dict(os.environ, {"SNAP_NAME": "bark-monitor", "SNAP_COMMON": str(base)}):
+            with patch.dict(
+                os.environ, {"SNAP_NAME": "bark-monitor", "SNAP_COMMON": str(base)}
+            ):
                 with patch.object(cloud_pair_gui.webbrowser, "open") as browser:
                     cloud_pair_gui.main()
             browser.assert_called_once_with("https://cloud.example.com")
 
     def test_reports_when_the_service_reports_nothing(self) -> None:
         with TemporaryDirectory() as tmp:
-            with patch.dict(os.environ, {"SNAP_NAME": "bark-monitor", "SNAP_COMMON": tmp}):
+            with patch.dict(
+                os.environ, {"SNAP_NAME": "bark-monitor", "SNAP_COMMON": tmp}
+            ):
                 with patch.object(cloud_pair_gui, "SERVICE_WAIT_SECONDS", 0.0):
                     with patch.object(cloud_pair_gui.logger, "error") as error:
                         cloud_pair_gui.main()
@@ -654,7 +660,9 @@ class TestAudioPlugStatus(unittest.TestCase):
             self.assertEqual(cloud_pair_gui.disconnected_audio_plugs(), ["alsa"])
             warning = cloud_pair_gui.audio_access_warning()
             self.assertIn("sudo snap connect bark-monitor:alsa", warning)
-            self.assertIn("snap restart bark-monitor.bark-monitor-cloud-record", warning)
+            self.assertIn(
+                "snap restart bark-monitor.bark-monitor-cloud-record", warning
+            )
 
     def test_wizard_page_shows_the_connect_command(self) -> None:
         snapctl = _FakeSnapctl(connected=[])

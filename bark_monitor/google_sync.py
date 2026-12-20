@@ -23,13 +23,13 @@ class GoogleSync(BaseSync):
         if self.credential_file is None:
             raise FileExistsError(
                 "No credential file."
-                "See https://malcolmmielle.codeberg.page/bark_monitor/@pages/google_sync/"
+                "See https://docs.howlbase.miellelabs.ch/google_sync/"
             )
 
         if not Path(self.credential_file).exists():
             raise FileExistsError(
                 str(self.credential_file.absolute()) + " does not exist on the system. "
-                "See https://malcolmmielle.codeberg.page/bark_monitor/@pages/google_sync/",  # noqa: E501
+                "See https://docs.howlbase.miellelabs.ch/google_sync/",  # noqa: E501
             )
 
         self._flow = None

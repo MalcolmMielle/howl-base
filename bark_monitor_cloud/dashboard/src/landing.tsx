@@ -14,7 +14,7 @@ import {
   WaveIcon,
 } from "./art";
 
-const DOCS = "https://malcolmmielle.codeberg.page/bark_monitor/@pages";
+const DOCS = "https://docs.howlbase.miellelabs.ch";
 
 export function Landing(): ReactNode {
   const [email, setEmail] = useState("");

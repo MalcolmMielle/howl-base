@@ -1,0 +1,1739 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://docs.howlbase.miellelabs.ch/cloud/">
+      
+      
+        <link rel="prev" href="../thingsboard/">
+      
+      
+        <link rel="next" href="../nextcloud/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Hosted cloud sync - Bark monitor</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="orange" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#hosted-cloud-sync" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Bark monitor" class="md-header__button md-logo" aria-label="Bark monitor" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 4c-1.71 0-2.75.33-3.35.61C13.88 4.23 13 4 12 4s-1.88.23-2.65.61C8.75 4.33 7.71 4 6 4c-3 0-5 8-5 10 0 .83 1.32 1.59 3.14 1.9.64 2.24 3.66 3.95 7.36 4.1v-4.28c-.59-.37-1.5-1.04-1.5-1.72 0-1 2-1 2-1s2 0 2 1c0 .68-.91 1.35-1.5 1.72V20c3.7-.15 6.72-1.86 7.36-4.1C21.68 15.59 23 14.83 23 14c0-2-2-10-5-10M4.15 13.87c-.5-.12-.89-.26-1.15-.37.25-2.77 2.2-7.1 3.05-7.5.54 0 .95.06 1.32.11-2.1 2.31-2.93 5.93-3.22 7.76M9 12a1 1 0 0 1-1-1c0-.54.45-1 1-1a1 1 0 0 1 1 1c0 .56-.45 1-1 1m6 0a1 1 0 0 1-1-1c0-.54.45-1 1-1a1 1 0 0 1 1 1c0 .56-.45 1-1 1m4.85 1.87c-.29-1.83-1.12-5.45-3.22-7.76.37-.05.78-.11 1.32-.11.85.4 2.8 4.73 3.05 7.5-.25.11-.64.25-1.15.37"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Bark monitor
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Hosted cloud sync
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://forge.mielle.dev/MielleLabs/howl-base" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    MielleLabs/howl-base
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Bark monitor" class="md-nav__button md-logo" aria-label="Bark monitor" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 4c-1.71 0-2.75.33-3.35.61C13.88 4.23 13 4 12 4s-1.88.23-2.65.61C8.75 4.33 7.71 4 6 4c-3 0-5 8-5 10 0 .83 1.32 1.59 3.14 1.9.64 2.24 3.66 3.95 7.36 4.1v-4.28c-.59-.37-1.5-1.04-1.5-1.72 0-1 2-1 2-1s2 0 2 1c0 .68-.91 1.35-1.5 1.72V20c3.7-.15 6.72-1.86 7.36-4.1C21.68 15.59 23 14.83 23 14c0-2-2-10-5-10M4.15 13.87c-.5-.12-.89-.26-1.15-.37.25-2.77 2.2-7.1 3.05-7.5.54 0 .95.06 1.32.11-2.1 2.31-2.93 5.93-3.22 7.76M9 12a1 1 0 0 1-1-1c0-.54.45-1 1-1a1 1 0 0 1 1 1c0 .56-.45 1-1 1m6 0a1 1 0 0 1-1-1c0-.54.45-1 1-1a1 1 0 0 1 1 1c0 .56-.45 1-1 1m4.85 1.87c-.29-1.83-1.12-5.45-3.22-7.76.37-.05.78-.11 1.32-.11.85.4 2.8 4.73 3.05 7.5-.25.11-.64.25-1.15.37"/></svg>
+
+    </a>
+    Bark monitor
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://forge.mielle.dev/MielleLabs/howl-base" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    MielleLabs/howl-base
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Install
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What to buy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install python program
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../docker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker (Windows, macOS, Linux)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../raspberrypi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Raspberry pi
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bots
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Bots
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../matrix_bot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Matrix bot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../telegram_bot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Telegram bot
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../record/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Record your dog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Where your data lives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../thingsboard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Thingsboard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sync
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Sync
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hosted cloud sync
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hosted cloud sync
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-synced" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is synced
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pairing-a-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pairing a device
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pairing a device">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resetting-the-pairing-from-the-cloud" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resetting the pairing from the cloud
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#enabling-the-sync" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enabling the sync
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-your-own-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running your own server
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Running your own server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#changing-ports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changing ports
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Environment variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#signing-in-dev" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Signing in (dev)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#secrets-and-sessions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Secrets and sessions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#demo-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Demo data
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#free-tier-and-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Free tier and limits
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Free tier and limits">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-waitlist-door" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The waitlist door
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#roles-are-not-for-sale-or-for-the-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roles are not for sale (or for the API)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#retention-free-tier-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Retention (free-tier history)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#audio-flac-consent-gated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Audio (FLAC, consent-gated)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deleting-your-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deleting your data
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../nextcloud/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Nextcloud Sync
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../google_sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Google drive sync
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-synced" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is synced
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pairing-a-device" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pairing a device
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Pairing a device">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#resetting-the-pairing-from-the-cloud" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Resetting the pairing from the cloud
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#enabling-the-sync" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enabling the sync
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-your-own-server" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running your own server
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Running your own server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#changing-ports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changing ports
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Environment variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#signing-in-dev" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Signing in (dev)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#secrets-and-sessions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Secrets and sessions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#demo-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Demo data
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#free-tier-and-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Free tier and limits
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Free tier and limits">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-waitlist-door" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The waitlist door
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#roles-are-not-for-sale-or-for-the-api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roles are not for sale (or for the API)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#retention-free-tier-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Retention (free-tier history)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#audio-flac-consent-gated" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Audio (FLAC, consent-gated)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deleting-your-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deleting your data
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="hosted-cloud-sync">Hosted cloud sync</h1>
+<blockquote>
+<p>The hosted cloud is open to everyone as a <strong>free tier with limits</strong>
+(see <a href="#free-tier-and-limits">Free tier and limits</a>). Everything
+below describes the behaviour you get when you point your device at
+a server running the current code — including the dashboard UI this
+page documents.</p>
+</blockquote>
+<p>The hosted cloud is an optional companion service for the bark monitor.
+Your device keeps working exactly as before — recording, bots, local
+files — and <em>in addition</em> pushes its events to the cloud, which mirrors
+them and shows a dashboard with the history.</p>
+<p>The defining property: <strong>the cloud is a verified mirror, never the source
+of truth</strong>. All pushes are one-way (device → cloud). If the cloud is
+down, or you cancel it, or you never had it: your <code>recording.db</code> is
+unaffected and remains complete.</p>
+<h2 id="what-is-synced">What is synced</h2>
+<ul>
+<li><strong>Bark, activity and recording start/stop events</strong> — everything in the
+  event store (see <a href="../storage/">where your data lives</a>). Day totals shown
+  on the dashboard are <em>derived</em> from these events.</li>
+<li><strong>Audio recordings stay on the device by default.</strong> Uploading them
+  is a separate, opt-in consent per device (off by default) — see
+  <a href="#audio-flac-consent-gated">Audio (FLAC, consent-gated)</a>.</li>
+<li>The cloud re-computes the hash chain of every batch it receives: a
+  tampered or corrupted push is rejected, not silently stored.</li>
+</ul>
+<h2 id="pairing-a-device">Pairing a device</h2>
+<p>Each device is paired once with a one-time pairing code. The GUI way —
+recommended:</p>
+<ol>
+<li>On the dashboard, create a device. You get a pairing link (and the
+   8-character code inside it).</li>
+<li>On the device, open the pairing wizard:</li>
+<li><strong>Snap on a desktop</strong>: click <em>Bark Monitor — Pair with cloud</em>
+     in the applications menu — the wizard opens in the browser, no
+     terminal involved.</li>
+<li><strong>Snap, headless (a Pi)</strong>: the wizard runs on a fixed port —
+     from any device on the same network open the Pi's address,
+     e.g. <code>http://raspberrypi.local:8899</code> (or its IP), and paste the
+     code. No SSH needed.</li>
+<li><strong>Snap, headless, address unknown</strong>: the exact URL (also when
+     the port had to fall back to a random one) is in a plain file
+     next to the config, readable without an admin password (the
+     file is removed once paired):
+     <code>cat /var/snap/bark-monitor/current/pairing-url.txt</code>. The same
+     URL is in the service logs
+     (<code>snap logs bark-monitor.bark-monitor-cloud-record</code>), but on
+     some systems that command asks for an admin password.</li>
+<li><strong>Docker</strong> (<a href="../docker/">compose</a>): same idea — the container
+     prints the wizard URL in <code>docker compose logs</code>.</li>
+<li><strong>Pip / desktop</strong>: run <code>bark-monitor-cloud-record</code>, or
+     <code>bark-monitor-cloud-pair-gui</code> (on a Pi with a desktop it is also
+     in the applications menu as <em>Bark Monitor — Pair with cloud</em>).</li>
+<li>Paste the pairing link (or just the code — the wizard then asks for
+   the cloud address) and click <strong>Pair</strong>.</li>
+</ol>
+<p>No config file needs to exist beforehand: the recorder creates one
+with default folders on first start, and the wizard fills in the
+cloud credentials.</p>
+<p>The wizard exchanges the code for a long-lived device token and saves
+it in your <a href="../record/#set-up-the-configuration-file">config file</a>
+under <code>cloud_parameters</code>, then recording starts by itself (under the
+snap service or docker; as a foreground command the recorder you
+launched carries on). Re-running the wizard re-pairs (useful
+after a reinstall: a stable machine id stored next to the config makes
+the device map back to the same cloud device). Pairing a <em>new</em> device
+entry from the same machine moves the machine there: the previous
+entry loses its recorder token and becomes an empty slot you can
+delete on the dashboard or re-pair with a different machine.</p>
+<p>On a headless machine (a Pi over SSH), either keep the wizard on
+localhost and open the printed URL through an SSH tunnel, or use the
+CLI instead:</p>
+<pre><code class="language-bash">bark-monitor-cloud-pair \
+    --config-file path/to/parameters.json \
+    --server-url https://cloud.example.com \
+    --pairing-code ABC23456
+</code></pre>
+<p>Both paths write the config exactly the same way.</p>
+<h3 id="resetting-the-pairing-from-the-cloud">Resetting the pairing from the cloud</h3>
+<p>A paired device can be re-paired without touching it — including
+headless recorders running under the snap service or docker. On the
+dashboard, open the device and click <strong>Reset pairing…</strong>: its token
+stops working immediately, and the recorder notices on its next poll,
+stops recording, and starts the pairing wizard again (its URL lands
+in the same places as at install time — <code>pairing-url.txt</code> next to
+the config and the service logs). Paste the new pairing
+code — from the same account or from a different account or server
+entirely — and recording resumes there. The device's local history
+stays on the machine; only new events go to the newly paired cloud.</p>
+<h2 id="enabling-the-sync">Enabling the sync</h2>
+<p>With <code>cloud_parameters</code> containing a <code>server_url</code> and a <code>device_token</code>
+in the config file, the cloud sync is active. It combines with the
+other sync options: you can keep your <a href="../nextcloud/">Nextcloud</a> backup
+<em>and</em> push to the hosted cloud at the same time.</p>
+<p>Failures are non-fatal by design: if the cloud is unreachable, the
+events stay on the device and are pushed later (the device remembers
+what the cloud last acknowledged). Cloud problems never interrupt the
+monitoring itself.</p>
+<p>The server side (what you see at the <code>server_url</code>) is the cloud
+dashboard: a sign-in-by-email web app showing today's barking, history
+charts, and the paired devices. See the dashboard README in
+<code>bark_monitor_cloud/dashboard/</code> for what it looks like.</p>
+<h2 id="running-your-own-server">Running your own server</h2>
+<p>The server is a small FastAPI app (package <code>bark-monitor-cloud</code>). To
+try it locally:</p>
+<pre><code class="language-bash">uv sync --package bark-monitor-cloud
+source .venv/bin/activate
+python -m bark_monitor_cloud.scripts.serve            # serves 127.0.0.1:8000
+python -m bark_monitor_cloud.scripts.serve 0.0.0.0 8080  # custom host/port
+</code></pre>
+<p>The <code>PORT</code> environment variable is honoured as the default port (handy
+for PaaS deploys), and <code>BARK_CLOUD_PORT</code> — from <code>.env</code> like the rest of
+the settings — sets it too (a CLI argument wins over both).
+<code>uvicorn bark_monitor_cloud.main:app</code> works too.</p>
+<p>On a fresh clone that startup prints no errors but every non-API path
+— <code>/</code> included — answers <code>{"detail":"Not Found"}</code>: <code>uv sync</code> installs
+only the Python side. The web UI is the Vite build output in
+<code>bark_monitor_cloud/dashboard/dist/</code>, which is not checked in (CI
+builds it). Until you build it, the API serves alone:</p>
+<pre><code class="language-bash">cd bark_monitor_cloud/dashboard
+npm ci &amp;&amp; npm run build
+</code></pre>
+<p>Restart the server afterwards and <code>/</code> serves the dashboard. The API is
+reachable either way — <code>GET /health</code> returns <code>{"status":"ok"}</code> — which
+tells you a 404 on <code>/</code> is a missing UI build, not a broken server.</p>
+<h3 id="changing-ports">Changing ports</h3>
+<p>The backend port, four ways (all equivalent):</p>
+<pre><code class="language-bash">python -m bark_monitor_cloud.scripts.serve 127.0.0.1 8001   # positional [host] [port]
+PORT=8001 python -m bark_monitor_cloud.scripts.serve         # env var
+BARK_CLOUD_PORT=8001  # in bark_monitor_cloud/.env
+uvicorn bark_monitor_cloud.main:app --port 8001  # uvicorn's own flag
+</code></pre>
+<p>While hacking on the dashboard (<code>npm run dev</code>), the frontend and the
+backend are two processes, so there are two ports:</p>
+<pre><code class="language-bash">npm run dev -- --port 5174                       # the Vite dev server
+VITE_API_TARGET=http://127.0.0.1:8001 npm run dev  # proxy → backend on 8001
+</code></pre>
+<p>The <code>--</code> before <code>--port</code> is npm's separator: without it npm swallows
+the flag. <code>VITE_API_TARGET</code> tells the dev proxy where the API lives
+(default <code>http://127.0.0.1:8000</code>) — set it whenever the backend is not
+on 8000, or <code>npm run dev</code> will proxy into the void. The built bundle
+has no such problem: <code>dist/</code> is served same-origin by the backend.</p>
+<p><code>[Errno 98] address already in use</code> means another process owns the
+port — often a leftover server. Find it with <code>ss -tlnp | grep :8000</code>
+(kill by the reported pid) or just pick another port.</p>
+<h3 id="environment-variables">Environment variables</h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Meaning</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BARK_CLOUD_SECRET_KEY</code></td>
+<td>JWT signing key for sessions</td>
+<td>unset: random per process</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_DATABASE_PATH</code></td>
+<td>SQLite file location</td>
+<td><code>~/.howlbase/bark_monitor_cloud.db</code></td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_SMTP_URL</code></td>
+<td>SMTP relay for magic links, <code>smtp://user:pass@host:587</code></td>
+<td>unset: link printed to server log</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_BREVO_SMTP_KEY</code></td>
+<td>Brevo SMTP key; with <code>_BREVO_SMTP_LOGIN</code> the relay URL is built for you (<code>SMTP_URL</code> wins)</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_SMTP_FROM</code></td>
+<td>From: address for the emails</td>
+<td><code>bark monitor &lt;noreply@…&gt;</code></td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_BASE_URL</code></td>
+<td>Origin for links in emails</td>
+<td>unset: request host</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_PORT</code></td>
+<td>Port <code>serve.py</code> listens on (its CLI argument and the <code>PORT</code> env var win)</td>
+<td><code>8000</code></td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_FORWARDED_ALLOW_IPS</code></td>
+<td>Proxy trust for <code>X-Forwarded-For</code></td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_FREE_TIER_RETENTION_DAYS</code></td>
+<td>Free-tier history window in days; <code>0</code> keeps everything (self-hosters)</td>
+<td><code>3</code></td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_WAITLIST_URL</code></td>
+<td>External signup page for the waitlist; unset = the cloud's own mailing waitlist (<code>/#/waitlist</code>)</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_AUDIO_STORAGE</code></td>
+<td><code>r2</code> to store recordings in Cloudflare R2</td>
+<td>unset: local disk</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_R2_ACCOUNT_ID</code></td>
+<td>R2 account id</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_R2_ACCESS_KEY_ID</code></td>
+<td>R2 token access key id</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_R2_SECRET_ACCESS_KEY</code></td>
+<td>R2 token secret</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_R2_BUCKET</code></td>
+<td>R2 bucket name</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_R2_PUBLIC_BASE</code></td>
+<td>Custom R2 endpoint domain</td>
+<td>unset: <code>&lt;account&gt;.r2.cloudflarestorage.com</code></td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_R2_PRESIGN_TTL_SECONDS</code></td>
+<td>Lifetime of presigned R2 upload/download URLs</td>
+<td><code>900</code> (15 min)</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_MATRIX_HOMESERVER</code></td>
+<td>Homeserver of the <a href="../matrix_bot/">Matrix bot</a>; unset disables the bot</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_MATRIX_USER_ID</code></td>
+<td>The bot's Matrix user id</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_MATRIX_PASSWORD</code></td>
+<td>The bot's Matrix password</td>
+<td>unset</td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_MATRIX_NOTIFY_MIN_INTERVAL_SECONDS</code></td>
+<td>Min seconds between bark notifications per user</td>
+<td><code>300</code></td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_MATRIX_NOTIFY_INTERVAL_SECONDS</code></td>
+<td>How often the bot checks for new barks (notification latency floor)</td>
+<td><code>10.0</code></td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_EMAIL_DIGEST_CHECK_INTERVAL_SECONDS</code></td>
+<td>How often the digest loop checks who is due (each user gets one email per day at their chosen local time)</td>
+<td><code>300</code></td>
+</tr>
+<tr>
+<td><code>BARK_CLOUD_COMMAND_TTL_SECONDS</code></td>
+<td>Recorder commands older than this are dropped</td>
+<td><code>600</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>BARK_CLOUD_SMTP_URL</code> picks its TLS mode from the port and an optional
+<code>?tls=</code> query: <code>starttls</code> on 587 (default), <code>ssl</code> on 465, <code>?tls=none</code>
+for a local relay.</p>
+<h3 id="signing-in-dev">Signing in (dev)</h3>
+<p>There are no passwords: enter your email, and the server <em>delivers</em> a
+one-time link. Without <code>BARK_CLOUD_SMTP_URL</code> the "delivery" is a line in
+the server terminal:</p>
+<pre><code class="language-txt">[magic-link] you@example.com: http://127.0.0.1:8000/#/verify?token=…
+</code></pre>
+<p>Paste it into a browser and you are signed in. Each link works once
+and expires after 30 minutes. With SMTP configured the same link
+arrives by email and the dashboard says so.</p>
+<p>The dashboard itself is a separate Vite dev server while hacking on the
+UI (<code>npm run dev</code> inside <code>bark_monitor_cloud/dashboard/</code>, proxying API calls to the
+backend) — ports and the proxy target are covered in
+<a href="https://forge.mielle.dev/MielleLabs/howl-base/src/branch/main/bark_monitor_cloud/dashboard/README.md#develop">the dashboard README</a>.</p>
+<h3 id="secrets-and-sessions">Secrets and sessions</h3>
+<p>Session tokens are JWTs signed with <code>BARK_CLOUD_SECRET_KEY</code>. Without
+it, a random key is generated <strong>once per process</strong>: sessions work
+fine but everyone signs in again after a restart (and each worker in a
+multi-worker deployment would need it set, or they would each mint
+their own key — so production must set it):</p>
+<pre><code class="language-bash">export BARK_CLOUD_SECRET_KEY=$(openssl rand -hex 32)
+</code></pre>
+<h3 id="demo-data">Demo data</h3>
+<p><code>bark_monitor_cloud/bark_monitor_cloud/scripts/seed_demo_data.py</code>
+fills an account with three weeks of
+realistic, hash-chain-verified events through the real API (magic link,
+device pairing, verified ingest) — the same bytes a Raspberry Pi would
+push:</p>
+<pre><code class="language-bash">uv run --package bark-monitor-cloud \
+    python bark_monitor_cloud/bark_monitor_cloud/scripts/seed_demo_data.py \
+    --email test@bark.com --db bark_monitor_cloud.db
+</code></pre>
+<p>Then sign in from the dashboard with that email. Re-running wipes and
+re-seeds the account's devices.</p>
+<h2 id="free-tier-and-limits">Free tier and limits</h2>
+<p>There is no paid tier and no billing: the hosted cloud is a free tier,
+open to everyone, with limits that fit on one small server run by one
+human. Two roles exist (<code>users.role</code>), and every limit is enforced
+server-side through a single function (<code>get_limits</code> in
+<code>bark_monitor_cloud/limits.py</code>) — the dashboard and the CLI read the
+same numbers:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>user</code> (free, default)</th>
+<th><code>owner</code> (the operator)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Devices</td>
+<td>1</td>
+<td>unlimited</td>
+</tr>
+<tr>
+<td>Cloud history</td>
+<td>3 days</td>
+<td>unlimited</td>
+</tr>
+<tr>
+<td>Audio upload (FLAC, consent-gated)</td>
+<td>not allowed</td>
+<td>allowed</td>
+</tr>
+<tr>
+<td>Evidence PDF report</td>
+<td>not allowed</td>
+<td>allowed</td>
+</tr>
+</tbody>
+</table>
+<p>The rationale is what one small server can hold with headroom: a
+3-day mirror per account keeps SQLite and disk usage tiny, one device
+covers the typical case (a Pi by the window), and audio plus evidence
+reports are the expensive bits — storage and CPU — so they stay with
+the operator until there is a reason to offer more. None of it limits
+the device itself: your <code>recording.db</code> always keeps everything, the
+cloud is a mirror, never the source of truth.</p>
+<h3 id="the-waitlist-door">The waitlist door</h3>
+<p>When a limit is hit, the API answers a structured
+<code>limit_exceeded</code> error (naming the limit) and the dashboard shows a
+banner; both carry a human-friendly message pointing at the
+<strong>waitlist</strong> — a mailing waiting list, so nobody has to open a
+repository issue to ask for more.</p>
+<p>The list is part of the cloud itself, deliberately simple:</p>
+<ul>
+<li><strong>Joining</strong>: <code>/#/waitlist</code> on the dashboard — a plain email form,
+  no account needed (<code>POST /waitlist</code> for anything else that wants
+  to point at it). One row per email, friendly re-subscriptions, no
+  verification mail.</li>
+<li><strong>Reading it</strong>: the list is the operator's. <code>GET /api/waitlist</code>
+  (owner role) returns what has been collected, oldest first — or
+  read the <code>waitlist</code> table directly in the database.</li>
+<li><strong>The cloud never sends mail from here.</strong> When there is something
+  to tell the list, the operator exports the addresses and mails
+  from wherever they already send mail.</li>
+</ul>
+<p>Already running a mailing list elsewhere? Point
+<code>BARK_CLOUD_WAITLIST_URL</code> at its signup page and every waitlist
+pointer — banner, landing page, limit messages — uses that instead.</p>
+<h3 id="roles-are-not-for-sale-or-for-the-api">Roles are not for sale (or for the API)</h3>
+<p><code>users.role</code> is written <strong>only by the operator, directly in the
+database</strong> — no API endpoint can change it (request bodies reject
+unknown fields with a 422, and no code path touches the column; the
+test suite enforces both). Grant yourself unlimited access on a
+self-hosted server the same way:</p>
+<pre><code class="language-sql">UPDATE users SET role = 'owner' WHERE email = 'you@example.com';
+</code></pre>
+<p>The billing-era tables (<code>subscriptions</code>, <code>payments</code>) and the
+<code>users.tier</code> column still exist in the database for schema history,
+but nothing reads or writes them anymore.</p>
+<h2 id="retention-free-tier-history">Retention (free-tier history)</h2>
+<p>The 3-day free history is enforced on the cloud mirror only — the
+device store always keeps everything. Every event push prunes that
+user's events older than the window (pruning at ingest: no cron job,
+no extra service), and the ack reports how many events the mirror
+kept and dropped. <code>BARK_CLOUD_FREE_TIER_RETENTION_DAYS</code> overrides the
+window (self-hosters: set it to <code>0</code> to keep everything; the operator
+role is always unlimited).</p>
+<p>Deleting events from a hash chain would normally break verification,
+so the pruner records a <strong>chain anchor</strong> per device: the hash the
+first surviving event chains from. Verification (ingest segment
+checks and the dashboard integrity endpoint) starts from the anchor
+instead of true genesis, so a pruned account still shows
+<code>verified: true</code> — honest meaning: <em>the retained chain verifies</em>.</p>
+<p>Two consequences worth knowing:</p>
+<ul>
+<li>Re-pushing old events after a prune is fine: the cloud verifies the
+  suffix that extends its head and skips the rest.</li>
+<li>The overlap a device re-sends must still hash-verify on its own;
+  tampering with pruned history is rejected just the same.</li>
+</ul>
+<h2 id="audio-flac-consent-gated">Audio (FLAC, consent-gated)</h2>
+<p>Audio upload is <strong>opt-in per device</strong> (GDPR) and an <strong>owner-only
+feature</strong> (free tier: the cloud answers <code>403</code> with a structured
+<code>limit_exceeded</code> naming the limit — the device keeps its recordings
+locally, which is already the default behaviour, so nothing is lost).
+The consent toggle on the Devices page stays off by default. The flow:</p>
+<ol>
+<li>The device converts its WAV recordings to <strong>FLAC</strong> (lossless,
+   roughly half the size) and asks the cloud where to PUT it
+   (<code>POST /ingest/audio-url</code>, keyed by the activity event's chain
+   hash).</li>
+<li>Without consent the cloud answers <code>403</code> and the device marks the
+   recording done locally — it never retries, so an opted-out device
+   does not spam the server.</li>
+<li>
+<p>With consent (and the owner role), the upload goes to whichever
+   storage is configured:</p>
+</li>
+<li>
+<p><strong>local disk</strong> (default): files under <code>&lt;db dir&gt;/audio/</code>, served
+     by the authenticated <code>/api/audio/&lt;device&gt;/&lt;hash&gt;</code> route.</p>
+</li>
+<li>
+<p><strong>Cloudflare R2</strong> (<code>BARK_CLOUD_AUDIO_STORAGE=r2</code> + the four
+     <code>BARK_CLOUD_R2_*</code> settings): the device gets a SigV4-presigned
+     PUT URL (15 min) and uploads <strong>directly to the bucket</strong> — the
+     bytes never pass through the app. Downloads redirect to a
+     presigned GET.</p>
+</li>
+<li>
+<p>Withdrawing consent deletes every stored recording for that
+   device, rows and bytes. Deleting the device does the same.</p>
+</li>
+</ol>
+<p>The presigned URLs are computed with a stdlib-only SigV4
+implementation (no AWS SDK); R2 speaks the S3 dialect.</p>
+<h2 id="deleting-your-data">Deleting your data</h2>
+<p>Deleting a device on the dashboard deletes every event mirrored for it,
+and resets the pairing. Since the device is the source of truth, a
+device that pushes again afterwards starts a fresh history on the cloud
+(nothing is "restored" from the local store beyond what is recorded
+after the deletion).</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -131,7 +131,7 @@ naming it after the image:
 | `bark-monitor-cloud-pair ...` | pair the device with a cloud (interactive, needs `-it`) |
 
 For the always-on cloud recorder, use the shipped
-[`docker/compose.yaml`](https://codeberg.org/MalcolmMielle/bark_monitor/src/branch/main/docker/compose.yaml)
+[`docker/compose.yaml`](https://forge.mielle.dev/MielleLabs/howl-base/src/branch/main/docker/compose.yaml)
 — see [the always-on way](#run-the-recorder) above.
 
 ## Test the microphone

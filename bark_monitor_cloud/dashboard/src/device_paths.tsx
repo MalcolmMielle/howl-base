@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Laptop, PiBoard } from "./art";
 
-const DOCS = "https://malcolmmielle.codeberg.page/bark_monitor/@pages";
+const DOCS = "https://docs.howlbase.miellelabs.ch";
 
 /* The laptop-vs-Pi choice from the landing page, compact enough for
    the onboarding checklist and the Devices empty state. A device is
