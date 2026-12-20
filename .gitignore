@@ -22,7 +22,11 @@ store/*
 /tests/data/recording.db
 /tests/data/config*.json
 
-# dashboard build output (CI builds it; never checked in)
+# Dashboard bundle: rebuilt and force-added by the pre-commit hook
+# (.githooks/pre-commit) whenever dashboard sources are committed; CI
+# only verifies it. Same pattern as /site/ above — this ignore keeps
+# `git add -A` from sweeping in stray local builds; the hook's
+# force-add is deliberate.
 /bark_monitor_cloud/dashboard/dist/
 
 _version.py

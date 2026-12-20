@@ -46,11 +46,25 @@ jobs:
       - name: Run cloud tests
         run: uv run --package bark-monitor-cloud pytest bark_monitor_cloud/tests/ -q
 
-      - name: Build dashboard
+      - name: Build dashboard (clean) and verify dist/ is up to date
+        # The committed dist/ is rebuilt by the local pre-commit hook
+        # (.githooks/pre-commit), never by this workflow: main only moves
+        # when a human pushes. This job is a pure check. A clean-room
+        # build (fresh npm ci, scratch outDir) diffed against the
+        # committed bundle catches pushes that bypassed the hook.
+        # Building into /tmp leaves the checked-out dist/ untouched for
+        # the comparison.
         run: |
           cd bark_monitor_cloud/dashboard
           npm ci
-          npm run build
+          npx tsc
+          npx vite build --outDir /tmp/fresh-dist --emptyOutDir
+          if diff -r dist /tmp/fresh-dist; then
+            echo "dist/ is up to date with the dashboard sources."
+          else
+            echo "::error::dist/ is stale or missing. Commit with the pre-commit hook enabled (git config core.hooksPath .githooks) so the rebuilt bundle rides along in the commit."
+            exit 1
+          fi
 
       - name: Run bark-events tests
         run: uv run --package bark-events python -m unittest discover bark_events/tests

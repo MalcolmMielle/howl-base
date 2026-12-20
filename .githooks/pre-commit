@@ -1,27 +1,50 @@
 #!/bin/sh
-# Rebuild the static docs site when docs sources are committed, so the
-# site/ directory riding along in the same commit is never stale.
-# CI only *checks* the result (strict build + freshness diff), which
+# Rebuild the committed build artifacts when their sources are committed,
+# so the artifact riding along in the same commit is never stale.
+# CI only *checks* the results (clean builds + freshness diffs), which
 # catches pushes that bypassed this hook (web UI, --no-verify, clones
 # without it).
 #
 # Enable once per clone with:  git config core.hooksPath .githooks
 set -e
 
-# Only rebuild when this commit actually touches the docs sources.
-if ! git diff --cached --name-only | grep -Eq '^(docs/|mkdocs\.yml$)'; then
-    exit 0
+staged=$(git diff --cached --name-only)
+
+# --- Static docs site (site/) ---
+if echo "$staged" | grep -Eq '^(docs/|mkdocs\.yml$)'; then
+    if ! command -v uvx >/dev/null 2>&1; then
+        echo "pre-commit: uvx not found - skipping site/ rebuild (CI will flag a stale site/)." >&2
+    else
+        echo "pre-commit: docs sources changed - rebuilding site/ ..."
+        NO_MKDOCS_2_WARNING=1 uvx --with-requirements docs/requirements.txt mkdocs build
+        # site/ is gitignored so that `git add -A` never sweeps in stray local
+        # builds; this force-add of the fresh build is deliberate.
+        git add -f site/
+        echo "pre-commit: site/ rebuilt and staged."
+    fi
 fi
 
-if ! command -v uvx >/dev/null 2>&1; then
-    echo "pre-commit: uvx not found - skipping site/ rebuild (CI will flag a stale site/)." >&2
-    exit 0
+# --- Dashboard bundle (bark_monitor_cloud/dashboard/dist/) ---
+if echo "$staged" | grep -Eq '^bark_monitor_cloud/dashboard/(src/|public/|index\.html$|package\.json$|package-lock\.json$|vite\.config\.ts$|tsconfig\.json$)'; then
+    # Hooks do not inherit interactive shell config, so an nvm-installed
+    # npm may be missing from PATH; fall back to the nvm directories.
+    if ! command -v npm >/dev/null 2>&1; then
+        for bin in "$HOME"/.nvm/versions/node/*/bin; do
+            if [ -x "$bin/npm" ]; then
+                PATH="$bin:$PATH"
+            fi
+        done
+    fi
+    if ! command -v npm >/dev/null 2>&1; then
+        echo "pre-commit: npm not found - skipping dist/ rebuild (CI will flag a stale dist/)." >&2
+    elif [ ! -d bark_monitor_cloud/dashboard/node_modules ]; then
+        echo "pre-commit: dashboard node_modules missing - skipping dist/ rebuild (run 'npm ci' in bark_monitor_cloud/dashboard once; CI will flag a stale dist/)." >&2
+    else
+        echo "pre-commit: dashboard sources changed - rebuilding dist/ ..."
+        (cd bark_monitor_cloud/dashboard && npm run build)
+        # dist/ is gitignored so that `git add -A` never sweeps in stray
+        # local builds; this force-add of the fresh bundle is deliberate.
+        git add -f bark_monitor_cloud/dashboard/dist/
+        echo "pre-commit: dist/ rebuilt and staged."
+    fi
 fi
-
-echo "pre-commit: docs sources changed - rebuilding site/ ..."
-NO_MKDOCS_2_WARNING=1 uvx --with-requirements docs/requirements.txt mkdocs build
-
-# site/ is gitignored so that `git add -A` never sweeps in stray local
-# builds; this force-add of the fresh build is deliberate.
-git add -f site/
-echo "pre-commit: site/ rebuilt and staged."

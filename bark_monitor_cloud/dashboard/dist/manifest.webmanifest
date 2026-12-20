@@ -1,0 +1,23 @@
+{
+  "name": "Howl Base",
+  "short_name": "Howl Base",
+  "description": "Dashboard for the bark monitor: honest, tamper-evident barking history.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf7f4",
+  "theme_color": "#e65100",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/maskable-icon.svg",
+      "purpose": "maskable",
+      "type": "image/svg+xml"
+    }
+  ]
+}

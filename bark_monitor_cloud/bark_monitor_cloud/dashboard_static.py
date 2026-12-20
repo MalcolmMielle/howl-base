@@ -1,11 +1,13 @@
 """Serve the built React dashboard from the FastAPI app.
 
-The dashboard (Vite build output in ``cloud/dashboard/dist``) is served
-at the site root, with an SPA fallback so client-side hash routes and
-hard loads both work. The dist folder is *not* checked in: CI builds it
-(``npm ci && npm run build``); without it (API-only dev, tests) the app
-mounts nothing and every path stays a 404 — the same behaviour as before
-the dashboard existed.
+The dashboard (Vite build output in ``bark_monitor_cloud/dashboard/dist``)
+is served at the site root, with an SPA fallback so client-side hash
+routes and hard loads both work. Like ``site/``, dist/ is rebuilt and
+force-added by the pre-commit hook (.githooks/pre-commit) whenever
+dashboard sources are committed, and CI rebuilds clean and diffs against
+the committed bundle to catch stale pushes; without it (API-only dev,
+tests) the app mounts nothing and every path stays a 404 — the same
+behaviour as before the dashboard existed.
 
 API routes are unaffected: routers are registered before this mount, so
 they always match first.
